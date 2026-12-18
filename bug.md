@@ -1,5 +1,16 @@
-# Known issues / blocked work
+# Known limits & pending owner verification
 
-- **Image hosting/upload is intentionally blocked.** No hosting provider, account, paid allowance, billing method, or upload API is configured. Canva ZIP handling only validates page mappings and downloads a renamed ZIP locally.
-- A real Canva ZIP sample is still needed to confirm all filename conventions used by Canva exports. The current parser accepts a page number immediately before the file extension (for example `1.png`, `Page 12.png`).
-- `npm audit` reports one high-severity transitive dependency advisory after adding pinned `jszip@3.10.1`; no automatic remediation was run because it could alter the pinned ZIP behavior.
+- **Live Cloudinary upload verified (`bipmcpxx` / `waywall_unsigned`):** Fixed the earlier `bipmcppx` typo to `bipmcpxx`. Live unsigned upload to `https://api.cloudinary.com/v1_1/bipmcpxx/image/upload` succeeded with `HTTP 200`, `public_id: waywall-connection-test`, and `secure_url: https://res.cloudinary.com/bipmcpxx/image/upload/v1796990406/waywall-connection-test.png` (saved with `Overwrite: false`, `Use filename: false`, `Unique filename: false` on Cloudinary — `public_id` parameter was accepted directly). Note: because `Overwrite: false` and `Unique filename: false`, uploading a second file with the exact same `public_id` without changing it will be rejected or return existing depending on Cloudinary rules — Waywall's `Thay ảnh` flow already generates a distinct non-destructive `replace-.../<slug>` `public_id`, and `waywall-connection-test` should be deleted manually in Cloudinary Media Library when no longer needed.
+- **Browser reload & local ZIP files:** Preparation table rows (`STT | English | Vietnamese | ID_Anh`) and saved library URLs persist across page reload in `localStorage`. However, raw dropped Canva ZIP files live in browser memory during the preview session — if you reload before uploading or exporting the renamed ZIP, re-drop the original ZIP once (all table rows and `ID_Anh` links remain preserved).
+- **Unsigned preset public exposure:** Because browser-only unsigned uploads use public `cloudName` and `uploadPreset`, anyone who knows both could upload unless restricted in Cloudinary preset settings (`Allowed formats: jpg, jpeg, png, webp, gif` + max file size cap). Rotate/disable the preset in Cloudinary Settings if abuse occurs (see `docs/cloudinary-setup.md`).
+- **No private usage/quota readout in browser:** Unsigned browser code cannot read private Cloudinary pooled Free credit balances; Waywall displays no fake quota numbers.
+- **No server-side exactly-once guarantee on lost responses:** If the network drops or times out after Cloudinary receives a file, Waywall marks the item `Chưa chắc chắn (mất phản hồi)` in the upload journal rather than making false exactly-once claims.
+- **Browser-local storage & backup boundary:** Vocabulary records, preparation rows, settings, and upload journal live in `localStorage` (not a multi-device cloud database). Exported JSON backups preserve metadata & URLs only — they do NOT contain `IndexedDB` preview images or Cloudinary cloud binaries.
+- **Manual Cloudinary asset deletion:** Deleting a word in Waywall never deletes assets on Cloudinary; delete unwanted or test images manually in Cloudinary Media Library.
+- **Pending owner verification:**
+  - Verify exact `Cloud Name` and preset toggles (`Unsigned`, `Disallow public ID: Off`, `Use filename or externally defined Public ID: On`, `Overwrite: Off`).
+  - Run live connection test + 3-word Canva test batch (`apple`, `banana`, `orange`), verify stored `public_id` & incognito URL load.
+  - Test actual `.xlsx` import inside an authorized Wayground account/session.
+  - Review local preview and explicitly approve before GitHub push / cache-buster bump / GitHub Pages deployment.
+- **Legacy optional files:** Earlier unused `worker/*` and `docs/image-hosting-setup.md` files remain inert in the repo (R2 is NOT activated).
+- **Pinned dependencies:** `jszip@3.10.1` and `xlsx@0.18.5` remain pinned to preserve existing ZIP/Excel behavior.

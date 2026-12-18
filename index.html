@@ -1,4 +1,370 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Waywall · Thư viện từ & ảnh</title><link rel="stylesheet" href="styles.css?v=20261202-import2"></head><body><main class="app-shell"><header><p class="eyebrow">WAYWALL · BLUCGIM</p><h1>Thư viện từ & ảnh</h1><p>Dữ liệu lưu trên thiết bị này.</p></header><details class="utility"><summary>🛟 Sao lưu / khôi phục dữ liệu</summary><div class="actions"><button id="download-library" class="secondary">💾 Tải sao lưu</button><label class="file-button secondary">↩️ Chọn tệp sao lưu<input id="restore-library" type="file" accept=".json" hidden></label></div><div id="backup-preview" class="preview"></div></details><nav class="tabs"><button class="tab" data-tab="import">📥 Nhập từ & ảnh</button><button class="tab" data-tab="library">📚 Chọn từ trong kho</button><button class="tab active" data-tab="output">📤 Tạo & tải bài</button></nav>
-<section class="tab-panel" id="panel-import"><section class="upload-grid"><label class="drop-zone" id="library-drop-zone">📄 <b>Excel từ vựng</b><small>Kéo thả hoặc bấm chọn .xlsx, .xls, .csv</small><input id="library-excel" type="file" accept=".xlsx,.xls,.csv" hidden><span id="library-file-status"></span></label><label class="drop-zone" id="canva-drop-zone">🖼️ <b>ZIP ảnh theo ID_Anh</b><small>Kéo thả hoặc bấm chọn .zip — ví dụ 1.jpg ghép ID_Anh = 1</small><input id="canva-zip" type="file" accept=".zip" hidden><span id="canva-file-status"></span></label></section><section class="card"><div class="section-heading"><h2>Bảng nháp</h2><span id="draft-count" class="count"></span></div><p class="hint">Excel chỉ vào bảng nháp, chưa tự lưu vào kho. Có thể sửa trực tiếp trước khi nạp.</p><div class="actions"><button id="download-template" class="secondary">📥 Tải form Excel mẫu</button></div><textarea id="library-paste" rows="3" placeholder="Dán bảng từ Excel nếu cần"></textarea><div class="table-wrap"><table class="vocab-table"><thead><tr><th>STT</th><th>English</th><th>Viet</th><th>ID_Anh</th><th>IPA</th><th>URL ảnh</th><th></th></tr></thead><tbody id="import-draft-table"></tbody></table></div><div class="actions"><button id="add-draft-row" class="secondary">➕ Thêm dòng</button><button id="import-library">💾 Nạp vào kho</button></div><p id="library-status" class="status"></p></section><section class="card"><div class="section-heading"><h2>Ghép ảnh tại máy</h2><span class="count">Chưa có URL công khai</span></div><p class="hint">Ảnh ZIP được ghép đúng theo ID_Anh, lưu tại máy này và vẫn còn sau khi tải lại trang.</p><p id="zip-summary" class="preview"></p><div class="actions"><button id="save-local-images" class="secondary">💾 Lưu ảnh đã ghép tại máy</button></div></section></section>
-<section class="tab-panel" id="panel-library"><section class="card"><div class="section-heading"><h2>Kho từ vựng</h2><span id="library-count" class="count"></span></div><div class="subtabs"><button class="subtab active" data-library-view="latest">Vừa nạp</button><button class="subtab" data-library-view="all">Tất cả</button></div><input id="library-search" class="search" placeholder="🔎 Tìm English hoặc nghĩa"><div class="actions"><span id="selected-count" class="count">Đã chọn 0 từ</span><button id="use-selected">📤 Tạo bài từ 0 từ đã chọn</button><button id="clear-selected" class="secondary">Bỏ chọn toàn bộ</button></div><div class="table-wrap"><table class="vocab-table"><thead><tr><th><input id="select-all" type="checkbox" aria-label="Chọn/bỏ chọn tất cả kết quả đang lọc"></th><th>STT</th><th>English</th><th>Viet</th><th>ID_Anh</th><th>IPA</th><th>URL ảnh</th><th>Ảnh tại máy</th><th></th></tr></thead><tbody id="library-table"></tbody></table></div><div class="delete-toolbar">🗑️ Xóa từ STT <input id="delete-from" type="number" min="1"> đến <input id="delete-to" type="number" min="1"><button id="preview-delete" class="danger">Xem trước</button><button id="undo-delete" class="secondary">↩️ Hoàn tác</button></div><div id="delete-preview" class="preview" hidden></div><details class="danger-zone"><summary>⚠️ Xóa toàn bộ thư viện</summary><button id="preview-delete-all" class="danger">Xem trước xóa toàn bộ</button></details></section></section>
-<section class="tab-panel active" id="panel-output"><section class="card"><h2>Danh sách English cần tạo bài</h2><textarea id="word-paste" rows="5" placeholder="duck&#10;dog"></textarea><div class="actions"><button id="match-paste">🔎 Tra trong thư viện</button><label class="file-button">📄 Chọn Excel<input id="word-excel" type="file" accept=".xlsx,.xls,.csv" hidden></label></div></section><section class="card"><div class="section-heading"><h2>Kết quả</h2><span id="result-count" class="count">0 dòng</span></div><p id="result-summary" class="hint"></p><div class="table-wrap"><table class="vocab-table"><thead><tr><th>STT</th><th>English</th><th>IPA</th><th>Nghĩa tiếng Việt</th><th>URL ảnh</th><th>Trạng thái</th></tr></thead><tbody id="result-table"></tbody></table></div><div class="actions export-actions"><button id="add-missing" class="secondary">🎨 Bổ sung từ thiếu</button><button id="export-ready">📥 Tải Wayground</button><button id="copy-url-table" class="secondary">📋 Sao chép URL</button></div><p id="export-status" class="status"></p></section><section class="card" id="missing-panel"><h2>🎨 Bổ sung từ thiếu</h2><div id="missing-list" class="missing-list"></div></section></section></main><script src="lib/xlsx.full.min.js"></script><script src="lib/jszip.min.js"></script><script type="module" src="src/app.js?v=20261202-import3"></script></body></html>
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Waywall · Thư viện từ & ảnh</title>
+  <meta name="description" content="Thư viện từ vựng English–Vietnamese dùng chung và công cụ tạo tệp Wayground.">
+  <meta property="og:title" content="Waywall · Thư viện từ & ảnh">
+  <meta property="og:description" content="Thư viện từ vựng English–Vietnamese dùng chung và công cụ tạo tệp Wayground.">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="styles.css?v=20261216-shared1">
+</head>
+<body>
+  <main class="app-shell">
+    <header>
+      <p class="eyebrow">WAYWALL · BLUCGIM</p>
+      <h1>Thư viện từ & ảnh</h1>
+      <p>Danh mục từ → URL ảnh dùng chung giữa các máy; ảnh lưu trên Cloudinary. Chủ động bấm tải lên là áp dụng ngay ảnh mới, ảnh cũ tự vào lịch sử để không làm hỏng bài Wayground đã xuất.</p>
+    </header>
+
+    <section class="card cloud-bar" id="cloud-workspace-card">
+      <div class="section-heading">
+        <div>
+          <h2 class="compact-title">💻 Thư viện cục bộ trên trình duyệt này</h2>
+          <p id="cloud-auth-summary" class="hint">Đang dùng thư viện cục bộ trên trình duyệt này (chưa đồng bộ giữa các máy). Bạn có thể nhập từ, ghép ảnh, tải Cloudinary và xuất bài ngay mà không cần đăng nhập Google.</p>
+          <p class="hint"><b>Lưu khi tải lại trang:</b> Giữ từ vựng, nghĩa, URL Cloudinary hiện hành và lịch sử ảnh trong trình duyệt này. <b>Không tự giữ:</b> tệp ZIP/ảnh cục bộ mới chọn ở Bước B nhưng chưa bấm tải lên Cloudinary (hãy sao lưu JSON thường xuyên để tránh mất dữ liệu trình duyệt).</p>
+        </div>
+        <div class="actions">
+          <span id="cloud-role-badge" class="count">💻 Cục bộ · Chưa đồng bộ</span>
+          <button id="quick-backup-json" class="secondary" type="button">💾 Tải sao lưu JSON</button>
+          <button id="cloud-signin-btn" class="secondary" type="button">🔐 Đăng nhập Google</button>
+          <button id="cloud-refresh-btn" class="secondary" type="button" hidden>🔄 Tải lại danh mục chung</button>
+          <button id="cloud-signout-btn" class="secondary" type="button" hidden>🚪 Đăng xuất</button>
+        </div>
+      </div>
+
+      <div id="cloud-invite-banner" class="warning-box" hidden>
+        <p id="cloud-invite-text"></p>
+        <div class="actions">
+          <button id="cloud-join-invite-btn" type="button">✅ Tham gia thư viện nhóm</button>
+        </div>
+      </div>
+
+      <p id="cloud-status" class="status"></p>
+
+      <details id="owner-admin-panel" class="admin-panel" hidden>
+        <summary>🔐 Quản lý link mời, thành viên &amp; đồng bộ an toàn (Chủ thư viện)</summary>
+
+        <div class="admin-section">
+          <h3>1. Link mời giáo viên tham gia nhóm</h3>
+          <p class="hint">Gửi link này cho giáo viên/bạn bè tin tưởng. Người nhận đăng nhập Google một lần rồi dùng chung thư viện (không cần duyệt từng email). Nếu link bị chuyển tiếp ngoài nhóm, bấm <b>🔄 Đổi link mời</b> hoặc <b>🚫 Tắt link mời</b>.</p>
+          <div class="actions">
+            <input id="owner-invite-url" class="invite-url-input" type="text" readonly placeholder="Chưa có link mời đang hoạt động">
+            <button id="copy-invite-link" class="secondary" type="button">📋 Sao chép link mời</button>
+            <button id="rotate-invite-link" class="secondary" type="button">🔄 Đổi link mời</button>
+            <button id="disable-invite-link" class="danger" type="button">🚫 Tắt link mời</button>
+          </div>
+        </div>
+
+        <div class="admin-section">
+          <div class="section-heading">
+            <h3>2. Thành viên trong nhóm</h3>
+            <button id="refresh-members-btn" class="secondary" type="button">🔄 Tải danh sách thành viên</button>
+          </div>
+          <p class="hint">Khi bấm <b>🚫 Gỡ quyền</b>, tài khoản đó mất quyền đọc/ghi ngay lập tức và <b>bị chặn tự tham gia lại</b> kể cả khi còn giữ link mời đang hoạt động. Chỉ chủ thư viện mới được bấm <b>✅ Bỏ chặn</b>.</p>
+          <div class="table-wrap compact-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tên hiển thị</th>
+                  <th>Email</th>
+                  <th>Vai trò</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="members-table"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="admin-section">
+          <h3>3. Đồng bộ dữ liệu cục bộ → Đám mây (An toàn, không tự chạy khi mở trang)</h3>
+          <p class="hint">Ứng dụng <b>không tự đẩy toàn bộ kho cục bộ lên đám mây</b> khi mở trang. Hãy tải bản sao lưu JSON trước, sau đó so sánh và chọn một nhóm nhỏ (3–5 từ) để đồng bộ thử. Dữ liệu trùng khác URL sẽ hiện xung đột để bạn chọn, không tự xóa dữ liệu cũ.</p>
+          <div class="actions">
+            <button id="sync-backup-first-btn" class="secondary" type="button">💾 Tải sao lưu JSON trước khi đồng bộ</button>
+            <button id="sync-compare-btn" class="secondary" type="button">🔍 So sánh kho cục bộ &amp; đám mây</button>
+            <button id="sync-selected-btn" type="button" disabled>☁️ Đồng bộ các mục đã chọn</button>
+          </div>
+          <div id="cloud-sync-panel" class="preview" hidden></div>
+        </div>
+      </details>
+    </section>
+
+    <div class="utility-row">
+      <details class="utility" id="user-guide-box">
+        <summary>📖 Hướng dẫn sử dụng nhanh (trùng đúng tên nút)</summary>
+        <ol class="guide-list">
+          <li><b>Nhập từ &amp; ảnh (không cần đăng nhập Google):</b> Mở thẻ <b>📥 Nhập từ &amp; ảnh</b> → Bước A chọn file Excel/CSV hoặc dán bảng (<code>STT · English · Vietnamese · ID_Anh</code>) vào ô dán → Bước B bấm <b>📦 Chọn ZIP Canva</b> hoặc <b>🖼 Chọn nhiều ảnh</b>.</li>
+          <li><b>Xem &amp; sửa ghép từ với ảnh trước khi tải lên:</b> Kiểm tra cột <b>Ảnh</b> (nhãn <code>👁 Xem trước tại máy</code> nghĩa là chưa tải lên Cloudinary), đọc khung cảnh báo từ thiếu ảnh / ảnh chưa ghép được, và dùng ô chọn ảnh ngay cột <b>Tên ảnh đầu ra</b> để sửa ghép bất kỳ dòng nào.</li>
+          <li><b>Tải ảnh lên Cloudinary để có URL công khai:</b> Tích chọn các dòng cần tải → bấm <b>☁️ Tải các ảnh đã duyệt</b> (ảnh mới áp dụng ngay không hỏi xác nhận từng ảnh; ảnh cũ tự lưu vào lịch sử, không bị xóa trên Cloudinary).</li>
+          <li><b>Xuất bài sang Wayground / Blooket:</b> Bấm <b>📤 Đưa danh sách này sang Tạo bài</b> (hoặc mở thẻ <b>📤 Tạo &amp; tải bài</b> rồi bấm <b>🔎 Tra trong thư viện</b>) → bấm <b>🩺 Kiểm tra ảnh</b> → bấm <b>📥 Tải Wayground</b> (tệp <code>.xlsx</code> có cột URL ảnh Cloudinary) hoặc <b>📥 Tải Blooket (CSV)</b> (trắc nghiệm 4 lựa chọn).</li>
+          <li><b>Thêm/thay ảnh lẻ hoặc xem lịch sử ảnh cũ:</b> Tại dòng từ ở thẻ <b>📚 Chọn từ trong kho</b> hoặc <b>📤 Tạo &amp; tải bài</b>, bấm <b>📷 Thêm ảnh</b> / <b>🔄 Thay ảnh</b> để tải nhanh 1 ảnh lẻ, hoặc bấm <b>📜 Lịch sử</b> → <b>Dùng ảnh này</b> để dùng lại ảnh cũ.</li>
+        </ol>
+      </details>
+
+      <details class="utility">
+        <summary>🛟 Sao lưu / khôi phục dữ liệu (JSON dự phòng sự cố)</summary>
+        <p class="hint">Tệp JSON dùng để sao lưu dự phòng danh sách từ vựng, nghĩa, URL ảnh Cloudinary, lịch sử ảnh và cấu hình — <b>không chứa tệp ảnh trên Cloudinary</b>. Xóa dữ liệu trình duyệt hay xóa từ cục bộ <b>không bao giờ xóa ảnh trên Cloudinary</b>.</p>
+        <div class="actions">
+          <button id="download-library" class="secondary" type="button">💾 Tải sao lưu</button>
+          <label class="file-button secondary">↩️ Chọn tệp sao lưu<input id="restore-library" type="file" accept=".json" hidden></label>
+        </div>
+        <div id="backup-preview" class="preview"></div>
+      </details>
+    </div>
+
+    <nav class="tabs">
+      <button class="tab" data-tab="import" type="button">📥 Nhập từ &amp; ảnh</button>
+      <button class="tab" data-tab="library" type="button">📚 Chọn từ trong kho</button>
+      <button class="tab active" data-tab="output" type="button">📤 Tạo &amp; tải bài</button>
+    </nav>
+
+    <section class="tab-panel" id="panel-import">
+      <section class="upload-grid">
+        <label class="drop-zone" id="library-drop-zone">
+          📄 <b>Bước A · Bảng từ vựng (Excel / CSV)</b>
+          <small>Cột: STT · English · Vietnamese · ID_Anh (nhận 20 hoặc 20.png; không dùng STT để ghép)</small>
+          <input id="library-excel" type="file" accept=".xlsx,.xls,.csv" hidden>
+          <span id="library-file-status"></span>
+        </label>
+        <div class="drop-zone" id="canva-drop-zone">
+          🖼️ <b>Bước B · Thả ZIP Canva hoặc nhiều ảnh</b>
+          <small>Chỉ xem trước tại máy — không tự tải lên Cloudinary. Ghép đúng theo ID_Anh (20.png → apple.png)</small>
+          <div class="actions drop-zone-actions">
+            <label class="file-button">📦 Chọn ZIP Canva<input id="canva-zip" type="file" accept=".zip" hidden></label>
+            <label class="file-button secondary">🖼 Chọn nhiều ảnh<input id="multi-images" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,image/png,image/jpeg,image/webp,image/gif" multiple hidden></label>
+          </div>
+          <span id="canva-file-status"></span>
+        </div>
+      </section>
+
+      <section class="card" id="image-upload-card">
+        <div class="section-heading">
+          <h2>Bước C–E · Kiểm tra, đổi tên theo từ vựng &amp; tải ảnh lên</h2>
+          <span id="upload-source-badge" class="count">0 dòng chuẩn bị</span>
+        </div>
+        <p class="hint"><b>STT</b> chỉ là số thứ tự hiển thị (sắp xếp lại không làm lệch ảnh). <b>ID_Anh</b> là số tạm của file Canva để đổi tên thành <code>apple.png</code>. Khi bấm <b>☁️ Tải các ảnh đã duyệt</b>, ảnh mới được áp dụng ngay không hỏi xác nhận từng ảnh; ảnh giống hệt nội dung (SHA-256) tự bỏ qua; ảnh cũ tự lưu vào lịch sử.</p>
+
+        <div class="actions">
+          <button id="download-template" class="secondary" type="button">📥 Tải form Excel mẫu</button>
+          <button id="add-draft-row" class="secondary" type="button">➕ Thêm dòng</button>
+          <button id="sort-prep-az" class="secondary" type="button">↕ Sắp xếp A–Z (giữ nguyên ảnh)</button>
+          <button id="import-library" class="secondary" type="button">💾 Lưu từ vào kho (chưa tải ảnh)</button>
+          <span id="draft-count" class="count">0 dòng hợp lệ</span>
+        </div>
+        <textarea id="library-paste" rows="3" placeholder="Hoặc dán bảng từ Excel (STT · English · Vietnamese · ID_Anh · IPA)…"></textarea>
+
+        <div class="actions upload-toolbar">
+          <button id="upload-selected-images" type="button" disabled>☁️ Tải các ảnh đã duyệt</button>
+          <button id="send-prep-to-output" class="secondary" type="button" disabled>📤 Đưa danh sách này sang Tạo bài</button>
+          <button id="download-renamed-zip" class="secondary" type="button" disabled>📦 Tải ZIP ảnh đã đổi tên</button>
+          <button id="pause-upload" class="secondary" type="button" hidden>⏹ Dừng hàng đợi</button>
+          <button id="retry-failed-uploads" class="secondary" type="button" disabled>🔁 Thử lại ảnh lỗi</button>
+          <button id="recover-metadata-save" class="secondary" type="button" hidden>💾 Lưu lại metadata chưa lưu</button>
+          <button id="copy-preview-urls" class="secondary" type="button" disabled>📋 Sao chép URL</button>
+          <button id="save-local-images" class="secondary" type="button">💾 Lưu ảnh xem trước tại máy</button>
+        </div>
+
+        <div id="zip-summary" class="preview"></div>
+        <div id="batch-conflict-box" class="warning-box" hidden></div>
+        <div id="upload-warnings" class="warning-box" hidden></div>
+
+        <div id="upload-progress-wrap" class="progress-wrap" hidden>
+          <div class="progress-head">
+            <span id="upload-progress-text">0/0</span>
+            <span id="upload-progress-bytes">0 B</span>
+          </div>
+          <div class="progress-track">
+            <div id="upload-progress-bar" class="progress-bar" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="vocab-table upload-preview-table">
+            <thead>
+              <tr>
+                <th><input id="upload-select-all" type="checkbox" aria-label="Chọn tất cả dòng hợp lệ sẵn sàng duyệt"></th>
+                <th>STT</th>
+                <th>Ảnh</th>
+                <th>English</th>
+                <th>Vietnamese</th>
+                <th>ID_Anh</th>
+                <th>Tên ảnh đầu ra</th>
+                <th>Trạng thái &amp; URL</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="upload-preview-table"></tbody>
+          </table>
+        </div>
+        <p id="library-status" class="status"></p>
+        <p id="upload-action-status" class="status"></p>
+      </section>
+
+      <section class="card hosting-settings" id="cloudinary-settings-box">
+        <div class="section-heading">
+          <h2>☁️ Cấu hình Cloudinary (Upload Unsigned · Tên ảnh theo từ vựng)</h2>
+          <span id="cloudinary-ready-badge" class="count">Chưa cấu hình</span>
+        </div>
+        <p class="hint">Trình duyệt chỉ gửi <b>Cloud Name</b> và <b>Upload Preset (Unsigned)</b> công khai — không dùng API Secret, API Key hay Admin API. Mỗi phiên bản ảnh thay mới tạo một URL độc lập trên Cloudinary (không ghi đè/xóa ảnh cũ để bài Wayground đã xuất vẫn hoạt động).</p>
+        <div class="settings-grid">
+          <label class="field">
+            <span>Cloud Name</span>
+            <input id="cloudinary-cloud-name" type="text" placeholder="bipmcpxx" autocomplete="off">
+          </label>
+          <label class="field">
+            <span>Upload Preset (Unsigned)</span>
+            <input id="cloudinary-upload-preset" type="text" placeholder="waywall_unsigned" autocomplete="off">
+          </label>
+        </div>
+        <div class="actions settings-actions">
+          <button id="save-cloudinary-settings" class="secondary" type="button">💾 Lưu cấu hình</button>
+          <button id="test-cloudinary-upload" class="secondary" type="button">🧪 Tải thử 1 ảnh nhỏ thật lên Cloudinary</button>
+        </div>
+        <p class="disclosure-note">
+          <b>Lưu ý trước khi bấm thử kết nối:</b> Nút trên tải lên <b>1 ảnh PNG nhỏ thật (70 byte)</b> có tên thử nghiệm <code>waywall-connection-test.png</code> chỉ khi bạn bấm (không tự chạy khi mở trang). Lượt thử dùng phần rất nhỏ credit gói Free dùng chung; xóa ảnh thử thực hiện thủ công trong Media Library trên Cloudinary.
+        </p>
+        <p id="cloudinary-status" class="status"></p>
+        <div id="cloudinary-test-result" class="preview" hidden></div>
+      </section>
+    </section>
+
+    <section class="tab-panel" id="panel-library">
+      <section class="card">
+        <div class="section-heading">
+          <h2>Kho từ vựng</h2>
+          <span id="library-count" class="count"></span>
+        </div>
+        <p class="hint">Mỗi cặp <b>English + nghĩa tiếng Việt</b> chỉ giữ đúng một dòng và một ảnh hiện hành. Dùng <b>📷 Thêm ảnh</b> / <b>🔄 Thay ảnh</b> ngay tại dòng để tải nhanh một ảnh lẻ, hoặc <b>📜 Lịch sử</b> để khôi phục ảnh cũ không cần tải lại.</p>
+        <div class="subtabs">
+          <button class="subtab active" data-library-view="latest" type="button">Vừa nạp</button>
+          <button class="subtab" data-library-view="all" type="button">Tất cả</button>
+        </div>
+        <input id="library-search" class="search" placeholder="🔎 Tìm English hoặc nghĩa">
+        <div class="actions">
+          <span id="selected-count" class="count">Đã chọn 0 từ</span>
+          <button id="use-selected" type="button">📤 Tạo bài từ 0 từ đã chọn</button>
+          <button id="clear-selected" class="secondary" type="button">Bỏ chọn toàn bộ</button>
+        </div>
+        <div class="table-wrap">
+          <table class="vocab-table library-main-table">
+            <thead>
+              <tr>
+                <th><input id="select-all" type="checkbox" aria-label="Chọn/bỏ chọn tất cả kết quả đang lọc"></th>
+                <th>STT</th>
+                <th>English</th>
+                <th>Viet</th>
+                <th>ID_Anh</th>
+                <th>IPA</th>
+                <th>URL ảnh hiện hành</th>
+                <th>Ảnh &amp; thao tác nhanh</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="library-table"></tbody>
+          </table>
+        </div>
+        <div class="delete-toolbar">
+          🗑️ Xóa từ STT <input id="delete-from" type="number" min="1"> đến <input id="delete-to" type="number" min="1">
+          <button id="preview-delete" class="danger" type="button">Xem trước</button>
+          <button id="undo-delete" class="secondary" type="button">↩️ Hoàn tác</button>
+        </div>
+        <div id="delete-preview" class="preview" hidden></div>
+        <details class="danger-zone">
+          <summary>⚠️ Xóa toàn bộ thư viện cục bộ</summary>
+          <button id="preview-delete-all" class="danger" type="button">Xem trước xóa toàn bộ</button>
+        </details>
+      </section>
+    </section>
+
+    <section class="tab-panel active" id="panel-output">
+      <section class="card">
+        <h2>Danh sách English cần tạo bài</h2>
+        <textarea id="word-paste" rows="5" placeholder="apple&#10;banana"></textarea>
+        <div class="actions">
+          <button id="match-paste" type="button">🔎 Tra trong thư viện</button>
+          <label class="file-button">📄 Chọn Excel<input id="word-excel" type="file" accept=".xlsx,.xls,.csv" hidden></label>
+        </div>
+      </section>
+      <section class="card">
+        <div class="section-heading">
+          <h2>Kết quả</h2>
+          <span id="result-count" class="count">0 dòng</span>
+        </div>
+        <p id="result-summary" class="hint"></p>
+        <div class="table-wrap">
+          <table class="vocab-table output-result-table">
+            <thead>
+              <tr>
+                <th>STT</th>
+                <th>English</th>
+                <th>IPA</th>
+                <th>Nghĩa tiếng Việt</th>
+                <th>URL ảnh</th>
+                <th>Trạng thái &amp; kiểm tra ảnh</th>
+                <th>Thao tác nhanh</th>
+              </tr>
+            </thead>
+            <tbody id="result-table"></tbody>
+          </table>
+        </div>
+        <div class="actions export-actions">
+          <button id="check-output-images" class="secondary" type="button">🩺 Kiểm tra ảnh</button>
+          <button id="add-missing" class="secondary" type="button">🎨 Bổ sung từ thiếu</button>
+          <button id="export-ready" type="button">📥 Tải Wayground</button>
+          <button id="export-blooket" class="secondary" type="button">📥 Tải Blooket (CSV)</button>
+          <span class="file-meta">CSV câu hỏi chữ — không kèm ảnh</span>
+          <button id="copy-url-table" class="secondary" type="button">📋 Sao chép URL</button>
+        </div>
+        <p class="hint">Wayground (<code>.xlsx</code>) xuất kèm cột URL ảnh công khai trên Cloudinary. Blooket (<code>.csv</code>): CSV câu hỏi chữ — không kèm ảnh (trắc nghiệm 4 lựa chọn dùng chính các nghĩa trong danh sách).</p>
+        <p id="export-status" class="status"></p>
+      </section>
+      <section class="card" id="missing-panel">
+        <h2>🎨 Bổ sung từ thiếu / sửa ảnh nhanh</h2>
+        <div id="missing-list" class="missing-list"></div>
+      </section>
+    </section>
+  </main>
+
+  <!-- Single-row Add / Replace Image Modal -->
+  <div id="single-image-modal" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="single-modal-title">
+      <div class="section-heading">
+        <h2 id="single-modal-title">📷 Thêm / thay ảnh lẻ</h2>
+        <button id="single-modal-close" class="secondary" type="button">✕ Đóng</button>
+      </div>
+      <p id="single-modal-target" class="hint"></p>
+      <label class="drop-zone single-drop-zone" id="single-image-drop-zone">
+        🖼️ <b>Chọn hoặc thả 1 tệp ảnh (PNG, JPG, WebP, GIF)</b>
+        <small>Chỉ xem trước tại máy — chỉ tải lên khi bạn bấm "☁️ Tải ảnh lên". Không cần ID_Anh hay ZIP.</small>
+        <input id="single-image-file-input" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,image/png,image/jpeg,image/webp,image/gif" hidden>
+      </label>
+      <div id="single-image-preview" class="single-preview-box" hidden></div>
+      <p id="single-modal-status" class="status"></p>
+      <div class="actions">
+        <button id="single-image-upload-btn" type="button" disabled>☁️ Tải ảnh lên</button>
+        <button id="single-image-recover-btn" class="secondary" type="button" hidden>💾 Lưu lại danh mục (không tải lại ảnh)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Image History Modal -->
+  <div id="history-modal" class="modal-backdrop" hidden>
+    <div class="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="history-modal-title">
+      <div class="section-heading">
+        <h2 id="history-modal-title">📜 Lịch sử ảnh</h2>
+        <button id="history-modal-close" class="secondary" type="button">✕ Đóng</button>
+      </div>
+      <p id="history-modal-target" class="hint"></p>
+      <p id="history-modal-status" class="status"></p>
+      <div id="history-modal-list" class="history-list"></div>
+    </div>
+  </div>
+
+  <script src="lib/xlsx.full.min.js"></script>
+  <script src="lib/jszip.min.js"></script>
+  <script type="module" src="src/app.js?v=20261218-local2"></script>
+</body>
+</html>

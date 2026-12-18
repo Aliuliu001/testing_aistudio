@@ -1,0 +1,355 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+
+    // Pinned library owner account (never first-user-wins)
+    function isPinnedOwner() {
+      return isVerifiedUser()
+        && request.auth.token.email == 'tuanngoctruong2710@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHttpsOrEmptyUrl(url) {
+      return url is string && url.size() <= 1000 && (url == '' || url.matches('^https://.+'));
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isActiveMember(workspaceId) {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)).data.status == 'active';
+    }
+
+    function isWorkspaceAuthorized(workspaceId) {
+      return isPinnedOwner() || isActiveMember(workspaceId);
+    }
+
+    function isValidActiveInvite(workspaceId, token) {
+      return isValidId(token)
+        && token.size() >= 16
+        && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/invites/$(token))
+        && get(/databases/$(database)/documents/workspaces/$(workspaceId)/invites/$(token)).data.active == true;
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap: called on BOTH create and update) ---
+    function isValidWorkspace(data) {
+      return data.keys().hasAll(['name', 'ownerUid', 'activeInviteToken', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'ownerUid', 'activeInviteToken', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && isValidId(data.ownerUid)
+        && data.activeInviteToken is string && data.activeInviteToken.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvite(data, workspaceId, inviteToken) {
+      return data.keys().hasAll(['workspaceId', 'token', 'active', 'label', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'token', 'active', 'label', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.workspaceId == workspaceId
+        && data.token == inviteToken
+        && inviteToken.size() >= 16
+        && data.active is bool
+        && data.label is string && data.label.size() <= 120
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMember(data, workspaceId, memberUid) {
+      return data.keys().hasAll(['uid', 'workspaceId', 'role', 'status', 'displayName', 'email', 'joinedViaInviteToken', 'joinedAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'workspaceId', 'role', 'status', 'displayName', 'email', 'joinedViaInviteToken', 'joinedAt', 'updatedAt'])
+        && data.uid == memberUid
+        && data.workspaceId == workspaceId
+        && (data.role == 'owner' || data.role == 'member')
+        && (data.status == 'active' || data.status == 'revoked')
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.email is string && data.email.size() <= 200
+        && data.joinedViaInviteToken is string && data.joinedViaInviteToken.size() <= 128
+        && data.joinedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidImageMeta(meta) {
+      return meta == null || (
+        meta is map
+        && meta.keys().hasOnly([
+          'provider', 'cloudName', 'uploadPreset', 'assetId', 'publicId',
+          'objectKey', 'version', 'publicUrl', 'originalName', 'vocabFilename',
+          'format', 'mimeType', 'bytes', 'contentHash', 'uploadedAt', 'imageId', 'sourceImageId'
+        ])
+        && (!('publicUrl' in meta) || isValidHttpsOrEmptyUrl(meta.publicUrl))
+        && (!('publicId' in meta) || (meta.publicId is string && meta.publicId.size() <= 256))
+        && (!('assetId' in meta) || (meta.assetId is string && meta.assetId.size() <= 128))
+        && (!('contentHash' in meta) || (meta.contentHash is string && meta.contentHash.size() <= 64))
+        && (!('vocabFilename' in meta) || (meta.vocabFilename is string && meta.vocabFilename.size() <= 200))
+        && (!('originalName' in meta) || (meta.originalName is string && meta.originalName.size() <= 200))
+        && (!('format' in meta) || (meta.format is string && meta.format.size() <= 20))
+        && (!('provider' in meta) || (meta.provider is string && meta.provider.size() <= 40))
+        && (!('cloudName' in meta) || (meta.cloudName is string && meta.cloudName.size() <= 64))
+        && (!('uploadPreset' in meta) || (meta.uploadPreset is string && meta.uploadPreset.size() <= 100))
+        && (!('objectKey' in meta) || (meta.objectKey is string && meta.objectKey.size() <= 256))
+        && (!('version' in meta) || (meta.version is string && meta.version.size() <= 64))
+        && (!('mimeType' in meta) || (meta.mimeType is string && meta.mimeType.size() <= 64))
+        && (!('uploadedAt' in meta) || (meta.uploadedAt is string && meta.uploadedAt.size() <= 64))
+        && (!('imageId' in meta) || (meta.imageId is string && meta.imageId.size() <= 32))
+        && (!('sourceImageId' in meta) || (meta.sourceImageId is string && meta.sourceImageId.size() <= 32))
+        && (!('bytes' in meta) || (meta.bytes is int && meta.bytes >= 0 && meta.bytes <= 20000000))
+      );
+    }
+
+    function isValidVocab(data, workspaceId, vocabId) {
+      return data.keys().hasAll([
+          'id', 'workspaceId', 'english', 'englishNorm', 'vietnamese', 'vietnameseNorm',
+          'ipa', 'imageId', 'imageUrl', 'contentHash', 'historyCount', 'version',
+          'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'workspaceId', 'english', 'englishNorm', 'vietnamese', 'vietnameseNorm',
+          'ipa', 'imageId', 'imageUrl', 'contentHash', 'imageMeta', 'historyCount', 'version',
+          'createdBy', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.id == vocabId
+        && data.workspaceId == workspaceId
+        && data.english is string && data.english.size() >= 1 && data.english.size() <= 200
+        && data.englishNorm is string && data.englishNorm.size() >= 1 && data.englishNorm.size() <= 200
+        && data.vietnamese is string && data.vietnamese.size() <= 300
+        && data.vietnameseNorm is string && data.vietnameseNorm.size() <= 300
+        && data.ipa is string && data.ipa.size() <= 120
+        && data.imageId is string && data.imageId.size() <= 32
+        && isValidHttpsOrEmptyUrl(data.imageUrl)
+        && data.contentHash is string && data.contentHash.size() <= 64
+        && (!('imageMeta' in data) || isValidImageMeta(data.imageMeta))
+        && data.historyCount is int && data.historyCount >= 0 && data.historyCount <= 5000
+        && data.version is int && data.version >= 1 && data.version <= 1000000
+        && isValidId(data.createdBy)
+        && isValidId(data.updatedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHistory(data, workspaceId, vocabId, historyId) {
+      return data.keys().hasAll([
+          'id', 'workspaceId', 'vocabId', 'imageUrl', 'contentHash', 'publicId',
+          'assetId', 'vocabFilename', 'format', 'bytes', 'originalUploadedAt',
+          'replacedBy', 'replacedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'workspaceId', 'vocabId', 'imageUrl', 'contentHash', 'publicId',
+          'assetId', 'vocabFilename', 'format', 'bytes', 'originalUploadedAt',
+          'replacedBy', 'replacedAt'
+        ])
+        && data.id == historyId
+        && data.workspaceId == workspaceId
+        && data.vocabId == vocabId
+        && data.imageUrl is string && data.imageUrl.size() >= 10 && data.imageUrl.size() <= 1000 && data.imageUrl.matches('^https://.+')
+        && data.contentHash is string && data.contentHash.size() <= 64
+        && data.publicId is string && data.publicId.size() <= 256
+        && data.assetId is string && data.assetId.size() <= 128
+        && data.vocabFilename is string && data.vocabFilename.size() <= 200
+        && data.format is string && data.format.size() <= 20
+        && data.bytes is int && data.bytes >= 0 && data.bytes <= 20000000
+        && data.originalUploadedAt is string && data.originalUploadedAt.size() <= 64
+        && isValidId(data.replacedBy)
+        && data.replacedAt is timestamp;
+    }
+
+    // --- Collection: /workspaces/{workspaceId} ---
+    match /workspaces/{workspaceId} {
+      allow list: if false;
+      allow get: if isVerifiedUser()
+        && isValidId(workspaceId)
+        && isWorkspaceAuthorized(workspaceId);
+      allow create: if isVerifiedUser()
+        && isValidId(workspaceId)
+        && isValidWorkspace(incoming())
+        && isPinnedOwner()
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(workspaceId)
+        && isValidWorkspace(incoming())
+        && isPinnedOwner()
+        && existing().ownerUid == request.auth.uid
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'activeInviteToken', 'updatedAt']);
+      allow delete: if false;
+
+      // --- Subcollection: /workspaces/{workspaceId}/invites/{inviteToken} ---
+      // Strictly NO listing invites; only pinned owner can get/create/update invites.
+      match /invites/{inviteToken} {
+        allow list: if false;
+        allow get: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(inviteToken)
+          && isPinnedOwner();
+        allow create: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(inviteToken)
+          && isValidInvite(incoming(), workspaceId, inviteToken)
+          && isPinnedOwner()
+          && incoming().createdBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId));
+        allow update: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(inviteToken)
+          && isValidInvite(incoming(), workspaceId, inviteToken)
+          && isPinnedOwner()
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().token == existing().token
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['active', 'label', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // --- Subcollection: /workspaces/{workspaceId}/members/{memberUid} ---
+      // PII isolated (only owner or self can get; only owner can list/update).
+      // Delete is ALWAYS forbidden so revoked members can NEVER self-delete and rejoin.
+      match /members/{memberUid} {
+        allow get: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(memberUid)
+          && (isPinnedOwner() || request.auth.uid == memberUid);
+        allow list: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isPinnedOwner()
+          && resource.data.workspaceId == workspaceId;
+        allow create: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(memberUid)
+          && isValidMember(incoming(), workspaceId, memberUid)
+          && memberUid == request.auth.uid
+          && incoming().email == request.auth.token.email
+          && incoming().status == 'active'
+          && incoming().joinedAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId))
+          && (
+            (isPinnedOwner() && incoming().role == 'owner')
+            || (
+              incoming().role == 'member'
+              && isValidActiveInvite(workspaceId, incoming().joinedViaInviteToken)
+            )
+          );
+        allow update: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(memberUid)
+          && isValidMember(incoming(), workspaceId, memberUid)
+          && isPinnedOwner()
+          && incoming().uid == existing().uid
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().role == existing().role
+          && incoming().email == existing().email
+          && incoming().joinedViaInviteToken == existing().joinedViaInviteToken
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().updatedAt == request.time
+          && (existing().role != 'owner' || incoming().status == 'active')
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'displayName', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // --- Subcollection: /workspaces/{workspaceId}/vocab/{vocabId} ---
+      match /vocab/{vocabId} {
+        allow get: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(vocabId)
+          && isWorkspaceAuthorized(workspaceId);
+        allow list: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isWorkspaceAuthorized(workspaceId)
+          && resource.data.workspaceId == workspaceId;
+        allow create: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(vocabId)
+          && isValidVocab(incoming(), workspaceId, vocabId)
+          && incoming().version == 1
+          && incoming().createdBy == request.auth.uid
+          && incoming().updatedBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId))
+          && isWorkspaceAuthorized(workspaceId);
+        allow update: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(vocabId)
+          && isValidVocab(incoming(), workspaceId, vocabId)
+          && incoming().id == existing().id
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedBy == request.auth.uid
+          && incoming().updatedAt == request.time
+          && incoming().version == existing().version + 1
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'english', 'englishNorm', 'vietnamese', 'vietnameseNorm',
+            'ipa', 'imageId', 'imageUrl', 'contentHash', 'imageMeta',
+            'historyCount', 'version', 'updatedBy', 'updatedAt'
+          ])
+          && isWorkspaceAuthorized(workspaceId);
+        allow delete: if isVerifiedUser()
+          && isValidId(workspaceId)
+          && isValidId(vocabId)
+          && isPinnedOwner();
+
+        // --- Subcollection: /workspaces/{workspaceId}/vocab/{vocabId}/history/{historyId} ---
+        // Append-only immutable history so previous Wayground quiz URLs are never erased.
+        match /history/{historyId} {
+          allow get: if isVerifiedUser()
+            && isValidId(workspaceId)
+            && isValidId(vocabId)
+            && isValidId(historyId)
+            && isWorkspaceAuthorized(workspaceId);
+          allow list: if isVerifiedUser()
+            && isValidId(workspaceId)
+            && isValidId(vocabId)
+            && isWorkspaceAuthorized(workspaceId)
+            && resource.data.workspaceId == workspaceId
+            && resource.data.vocabId == vocabId;
+          allow create: if isVerifiedUser()
+            && isValidId(workspaceId)
+            && isValidId(vocabId)
+            && isValidId(historyId)
+            && isValidHistory(incoming(), workspaceId, vocabId, historyId)
+            && incoming().replacedBy == request.auth.uid
+            && incoming().replacedAt == request.time
+            && isWorkspaceAuthorized(workspaceId)
+            && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/vocab/$(vocabId));
+          allow update: if false;
+          allow delete: if false;
+        }
+      }
+    }
+  }
+}

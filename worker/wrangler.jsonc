@@ -1,0 +1,41 @@
+{
+  // Template cau hinh Cloudflare Worker cho Waywall Image Hosting.
+  // KHONG dat mat khau hay bi mat vao file nay.
+  // Dung lenh `npx wrangler secret put <TEN_BI_MAT>` tren may cua ban.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "waywall-image-worker",
+  "main": "src/index.js",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": true,
+
+  // Lien ket noi bo toi R2 bucket (khong dung API key hay R2 Access Key)
+  "r2_buckets": [
+    {
+      "binding": "IMAGES_BUCKET",
+      "bucket_name": "REPLACE_WITH_YOUR_R2_BUCKET_NAME"
+    }
+  ],
+
+  // Bien cau hinh khong nhay cam (sua theo ten mien / URL that cua ban)
+  "vars": {
+    "ALLOWED_ORIGINS": "https://REPLACE_WITH_YOUR_GITHUB_PAGES_DOMAIN",
+    "PUBLIC_IMAGE_BASE_URL": "https://pub-REPLACE_WITH_YOUR_R2_DEV_ID.r2.dev",
+    "MAX_IMAGE_BYTES": "5242880",
+    "MAX_DIMENSION_PX": "8192",
+    "SESSION_TTL_SECONDS": "7200",
+    "UPLOAD_MAX_PER_MINUTE": "60",
+    "MAX_QUOTA_BYTES": "1073741824"
+  }
+
+  // Tuy chon nang cao (de tat mac dinh):
+  // Neu ban muon bo dem han muc dung luong upload ben vung xuyen suot nhieu phien Worker,
+  // hay kiem tra bang gia Durable Objects cua Cloudflare truoc khi bo comment doan duoi:
+  // "durable_objects": {
+  //   "bindings": [
+  //     { "name": "QUOTA_DO", "class_name": "UploadQuotaDO" }
+  //   ]
+  // },
+  // "migrations": [
+  //   { "tag": "v1", "new_sqlite_classes": ["UploadQuotaDO"] }
+  // ]
+}

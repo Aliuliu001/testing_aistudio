@@ -4,11 +4,20 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "npm run check",
+    "lint": "npm run check",
     "test": "node --test",
-    "check": "node --check src/model.js && node --check src/validation.js && node --check src/paste-import.js && node --check src/app.js && node --check src/exporters.js && node --check src/wayground.js && node --check src/wayground-xlsx.js && node --check src/library-match.js && node --check src/vocabulary-output.js && node --check src/library-store.js && node --check src/canva-zip.js && node --check src/image-match.js && node --check src/image-store.js && node --check src/input-template.js"
+    "check": "node --check server.js && node --check worker/src/index.js && node --check src/model.js && node --check src/validation.js && node --check src/paste-import.js && node --check src/app.js && node --check src/exporters.js && node --check src/wayground.js && node --check src/wayground-xlsx.js && node --check src/library-match.js && node --check src/vocabulary-output.js && node --check src/library-store.js && node --check src/canva-zip.js && node --check src/image-match.js && node --check src/image-store.js && node --check src/image-processing.js && node --check src/image-hosting.js && node --check src/cloudinary-upload.js && node --check src/upload-journal.js && node --check src/vocab-rename.js && node --check src/input-template.js && node --check src/catalog-sync.js && node --check src/firebase-catalog.js && node --check src/cloud-panel.js"
   },
   "dependencies": {
+    "express": "^4.21.2",
     "jszip": "3.10.1",
     "xlsx": "0.18.5"
+  },
+  "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "eslint": "^10.17.0"
   }
 }

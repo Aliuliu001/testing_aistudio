@@ -1,0 +1,6 @@
+{
+  "name": "Nét Chuẩn",
+  "description": "Trang web tối giản để kiểm tra giao diện, bố cục lưới, kiểu chữ tiếng Việt và các thành phần UI cơ bản.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

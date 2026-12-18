@@ -1,11 +1,15 @@
 # Current source of truth
 
-- Repository: `https://github.com/Aliuliu001/Waywall-blucgim` (public).
-- Base scope: Wayground, Wordwall, Blooket and Gimkit; MC and FITB only.
-- Canonical row distinguishes MC wrong answers from FITB accepted alternatives.
-- MC must have exactly one correct answer plus three wrong answers.
-- Free-first policy: do not choose, activate or depend on paid Cloudflare/R2/Worker/Access/domain services. If dashboard requires a card, billing enrollment, upgrade or payment, stop and ask Ngọc before proceeding.
-- Images are local IndexedDB previews until a separately verified R2 public URL exists. Never export a blob/data URL.
-- Completed and pushed: canonical model/validation, browser paste editor and CSV/text exports. GitHub Pages is live at `https://aliuliu001.github.io/Waywall-blucgim/?v=c855ad5`.
-- Verification: 14 Node tests passed; syntax checks passed; local browser successfully imported bilingual MC/FITB rows and downloaded Blooket CSV. GitHub Pages API reported `built` and live HTML contained the export control.
-- Next implementation slice: Wayground XLSX export, actual Blooket bilingual import trial, then IndexedDB image preview/mapping. Cloudflare account/R2 provisioning is blocked pending owner login because dashboard presented anti-bot security verification in this environment; no Cloudflare resource was created.
+- Repository: `https://github.com/Aliuliu001/Waywall-blucgim` (local AI Studio workspace; GitHub Pages: `https://aliuliu001.github.io/Waywall-blucgim/`).
+- Stack: Vanilla HTML/CSS/JS (ES modules), JSZip, SheetJS (`xlsx`), `IndexedDB`, `localStorage`, Node test runner (`node --test`), Express static server (`server.js` on port 3000 for local preview). No backend required for uploads, no R2 activation.
+- Active image workflow (approved `plan_ae2bcd1b.md` — Canva numbered images → vocabulary names → Cloudinary):
+  - **Core invariant:** `STT` is display-only (`1, 2, 3…`) and NEVER used for image matching. `ID_Anh` (`20` or `20.png`) is a temporary source-file matching aid only. Reordering rows and recalculating `STT` never alters associations.
+  - **Matching & rename engine (`src/vocab-rename.js`):** Strict `ID_Anh` matching regardless of ZIP order; rejects unsafe ZIP paths (`..`, absolute paths) and unsupported extensions; never guesses on missing/duplicate IDs; keeps `apple`, `an apple`, `apples` distinct; adjusts OS-reserved basenames (`con` → `word-con`); separates same-word different meanings (`bat`: `con dơi` / `gậy bóng chày`) and sanitized-name collisions (`a-b` / `a b`) into meaning-based subfolders (`con-doi/bat.png`) while keeping original visible words intact.
+  - **Local renamed ZIP export (`buildApprovedRenamedZip`):** Works after local approval without requiring Cloudinary upload; inspects real image magic bytes via `detectImageFormat` so output extension ALWAYS matches real bytes; never overwrites colliding entries; embeds `manifest.json` and `manifest.csv`.
+  - **Cloudinary upload (`src/cloudinary-upload.js`, `src/upload-journal.js`):** Direct browser upload to `POST https://api.cloudinary.com/v1_1/{cloudName}/image/upload` sending `file` (vocabulary-based filename matching real bytes), `upload_preset`, and `public_id` (vocabulary-based `desiredPublicId`, or non-destructive `replace-.../<slug>` when user explicitly chooses `Thay ảnh`). Honestly evaluates returned `public_id` (`evaluateStoredPublicId`) and classifies preset `public_id` blocks (`preset-naming-blocked`) and `HTTP 401: Unknown API key` (`invalid-config`). Marks saved only after BOTH Cloudinary response and local persistence succeed; retains returned result in `pendingMetadataSaves` for local recovery without re-uploading if local storage save fails.
+  - **Vocabulary-only reuse (`src/library-match.js`, Tab 3):** Looks up saved Cloudinary HTTPS URLs by vocabulary word alone (with optional 2nd-column Vietnamese meaning disambiguation) — no `ID_Anh`, no ZIP, no re-upload.
+  - **No secrets / no fake telemetry:** Zero API secret, API key, or Admin API in frontend/repo; zero `innerHTML` for untrusted/provider text; zero fake quota numbers; deleting words in Waywall never deletes Cloudinary assets.
+- Persistence & backup:
+  - `localStorage` stores preparation rows (`prepRows`), vocabulary library (`library`), session, Cloudinary settings, and upload journal (`waywall-upload-journal-v1`).
+  - Backup JSON (`waywall-library-backup-v4`, backward-compatible with older backups and legacy arrays) includes optional `preparationRows` and `backupScope: 'metadata-and-urls-only'` (metadata & URLs only; does not include `IndexedDB` blobs or cloud image files).
+- Deployment status: Implemented and verified locally (84/84 automated tests + `npm run check` + live unsigned Cloudinary upload verified against `bipmcpxx` / `waywall_unsigned` with HTTP 200); NOT pushed or deployed to GitHub Pages.

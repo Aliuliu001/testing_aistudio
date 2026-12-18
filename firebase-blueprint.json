@@ -1,0 +1,354 @@
+{
+  "entities": {
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Shared vocabulary workspace metadata owned by the pinned owner account.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name of the shared vocabulary library."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Immutable Firebase UID of the pinned library owner."
+        },
+        "activeInviteToken": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "description": "Current active invite token ID managed by the owner, or empty string when disabled."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the workspace was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last workspace update."
+        }
+      },
+      "required": ["name", "ownerUid", "activeInviteToken", "createdAt", "updatedAt"]
+    },
+    "WorkspaceInvite": {
+      "title": "WorkspaceInvite",
+      "description": "Server-verified invite token document allowing trusted teachers to join once.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "token": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether new members may currently join with this invite token."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["workspaceId", "token", "active", "label", "createdBy", "createdAt", "updatedAt"]
+    },
+    "WorkspaceMember": {
+      "title": "WorkspaceMember",
+      "description": "Membership record controlling active or revoked workspace access. Never deleted on revoke.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "member"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "revoked"]
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "joinedViaInviteToken": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "workspaceId", "role", "status", "displayName", "email", "joinedViaInviteToken", "joinedAt", "updatedAt"]
+    },
+    "VocabEntry": {
+      "title": "VocabEntry",
+      "description": "Canonical vocabulary entry keyed by normalized English + Vietnamese with one active Cloudinary URL and optimistic version.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "english": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "englishNorm": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "vietnamese": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "vietnameseNorm": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "ipa": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "imageId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "contentHash": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "imageMeta": {
+          "type": "object",
+          "description": "Current active Cloudinary metadata map or null."
+        },
+        "historyCount": {
+          "type": "integer",
+          "description": "Count of archived previous image versions in the history subcollection."
+        },
+        "version": {
+          "type": "integer",
+          "description": "Monotonically increasing integer for optimistic concurrency control."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "workspaceId",
+        "english",
+        "englishNorm",
+        "vietnamese",
+        "vietnameseNorm",
+        "ipa",
+        "imageId",
+        "imageUrl",
+        "contentHash",
+        "historyCount",
+        "version",
+        "createdBy",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VocabImageHistory": {
+      "title": "VocabImageHistory",
+      "description": "Append-only immutable archive of previous Cloudinary image URLs for a vocabulary entry.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "vocabId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1000
+        },
+        "contentHash": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "publicId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 256
+        },
+        "assetId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "vocabFilename": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "format": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 20
+        },
+        "bytes": {
+          "type": "integer"
+        },
+        "originalUploadedAt": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "replacedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "replacedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "workspaceId",
+        "vocabId",
+        "imageUrl",
+        "contentHash",
+        "publicId",
+        "assetId",
+        "vocabFilename",
+        "format",
+        "bytes",
+        "originalUploadedAt",
+        "replacedBy",
+        "replacedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Shared vocabulary workspace root document."
+    },
+    "/workspaces/{workspaceId}/invites/{inviteToken}": {
+      "schema": { "$ref": "#/entities/WorkspaceInvite" },
+      "description": "Owner-managed invite tokens validated server-side when new members join."
+    },
+    "/workspaces/{workspaceId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/WorkspaceMember" },
+      "description": "Active and revoked member documents. Revoked members are blocked from rejoining."
+    },
+    "/workspaces/{workspaceId}/vocab/{vocabId}": {
+      "schema": { "$ref": "#/entities/VocabEntry" },
+      "description": "Canonical English + Vietnamese entries with active Cloudinary URL and version counter."
+    },
+    "/workspaces/{workspaceId}/vocab/{vocabId}/history/{historyId}": {
+      "schema": { "$ref": "#/entities/VocabImageHistory" },
+      "description": "Immutable append-only history of replaced Cloudinary image URLs."
+    }
+  }
+}

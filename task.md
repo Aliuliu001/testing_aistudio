@@ -1,15 +1,18 @@
-# Task tracker
+# Tasks
 
-- [x] Create the exact public GitHub repository `Aliuliu001/Waywall-blucgim`.
 - [x] Create and test the canonical MC/FITB question model and validation foundation.
 - [x] Build browser input/import and flat editing UI.
-- [x] Build initial CSV/text exports: Blooket, Gimkit, Wordwall.
-- [x] Build and test Wayground XLSX export.
-- [x] Make “Dán danh sách → lấy đầu ra” the default opening flow: paste English list or load Excel, preserve phrases/order/duplicates, and match IPA/meaning/public image URL from the saved library.
-- [x] Implement the three work tabs: Tạo đầu ra, Bổ sung từ & ảnh, Quản lý thư viện.
-- [x] Keep the output session while missing words/images are added; resume matching without pasting the list again.
-- [x] Prevent silent drops: ambiguous meanings require selection; missing word/image blocks a complete export and is shown by row.
-- [x] Add local browser-library backup and editable library table.
-- [x] Implement automatic Canva ZIP image renaming and a separate ZIP-renaming tool, with manifest mapping preview and filename validation.
-- [ ] BLOCKED — Verify a permanently hosted no-charge image store. Do not activate a card/billing/paid allowance without Ngọc’s explicit approval.
-- [ ] BLOCKED — Connect that confirmed image store so Canva ZIP import can publish permanent image URLs automatically. No upload/service/fee flow is implemented.
+- [x] Build initial CSV/text exports: Blooket, Gimkit, Wordwall, and Wayground XLSX.
+- [x] Implement the three work tabs and preserve existing quiz exports, local backup compatibility, and `apple` / `an apple` / `apples` distinctions.
+- [x] Re-architect image workflow per approved plan (`plan_ae2bcd1b.md`: Canva numbered images → vocabulary names → Cloudinary):
+  - [x] Strict `ID_Anh` matching engine (`src/vocab-rename.js`): display-only `STT` (`1..N`), `ID_Anh` accepts `20` or `20.png`, row reorder/STT recalculation never alters image associations, zero guessing on missing/duplicate IDs, safe ZIP path & magic-byte validation.
+  - [x] Unified editable review & rename table in Tab 1 (`index.html`, `styles.css`, `src/app.js`): `checkbox | STT | thumbnail | English | Vietnamese | ID_Anh | output filename | status & URL`, inline `Giữ ảnh cũ / Thay ảnh` and separate-meaning selection, meaning-based collision subfolders (`con-doi/bat.png`) without altering visible words.
+  - [x] Optional local renamed ZIP export (`buildApprovedRenamedZip`): validates real image bytes so extension strictly matches bytes (never renames JPG bytes to `.png`), prevents silent entry overwrites, includes `manifest.json` and `manifest.csv`.
+  - [x] Vocabulary-based Cloudinary upload (`src/cloudinary-upload.js`, `src/upload-journal.js`): sends vocabulary filename & `desiredPublicId`, honestly evaluates returned `public_id` (warns if random, stops queue if preset blocks `public_id`), marks saved only after both upload and local metadata persistence succeed, and recovers locally without re-uploading on metadata-save failure.
+  - [x] Vocabulary-only reuse in Tab 3 (`src/library-match.js`): lookup by English word alone (with optional Vietnamese meaning column disambiguation) without requiring `ID_Anh`, ZIP, or re-upload.
+  - [x] Acceptance test suite (`tests/vocab-rename-acceptance.test.js` covering AT1–AT11) + updated `tests/cloudinary-upload.test.js` (84/84 tests passing) + `npm run check` passing.
+  - [x] Updated documentation (`docs/cloudinary-setup.md`, `README.md`, `task.md`, `context.md`, `bug.md`).
+- [x] Fixed Cloud Name typo (`bipmcppx` → `bipmcpxx`) and verified real live unsigned upload to `https://api.cloudinary.com/v1_1/bipmcpxx/image/upload` (`HTTP 200`, `public_id: waywall-connection-test`, `secure_url: https://res.cloudinary.com/bipmcpxx/image/upload/v1796990406/waywall-connection-test.png`).
+- [x] Completed real headless Chromium UI E2E acceptance test with 5-word real-PNG batch (`apple`, `banana`, `orange`, `bat [con dơi]`, `bat [gậy bóng chày]`), shuffled Canva ZIP, zero pre-approval uploads, verified renamed ZIP bytes/manifests, real Cloudinary uploads (`HTTP 200` + public GET `200`), reload & word-only reuse, duplicate keep/replace gate, `Vừa nạp` vs `Tất cả`, clean-context JSON backup/restore, and exported verified Wayground sample workbook (`/exports/wayground-acceptance-test.xlsx`). Fixed 2 bugs found during E2E: async race condition in `renderLibrary()` and `latestImportIds` accumulation across separate upload batches.
+- [ ] PENDING OWNER: Download `exports/wayground-acceptance-test.xlsx` and test actual import inside an authorized Wayground account/session (not yet verified live in Wayground).
+- [ ] PENDING OWNER: Review local preview & acceptance report, optionally delete test assets in Cloudinary Media Library, and explicitly authorize GitHub push / cache-buster bump / GitHub Pages deployment when ready.
