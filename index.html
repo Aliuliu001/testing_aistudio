@@ -8,7 +8,7 @@
   <meta property="og:title" content="Waywall · Thư viện từ & ảnh">
   <meta property="og:description" content="Thư viện từ vựng English–Vietnamese dùng chung và công cụ tạo tệp Wayground.">
   <meta property="og:type" content="website">
-  <link rel="stylesheet" href="styles.css?v=20261216-shared1">
+  <link rel="stylesheet" href="styles.css?v=20261227-out4">
 </head>
 <body>
   <main class="app-shell">
@@ -99,7 +99,7 @@
           <li><b>Nhập từ &amp; ảnh (không cần đăng nhập Google):</b> Mở thẻ <b>📥 Nhập từ &amp; ảnh</b> → Bước A chọn file Excel/CSV hoặc dán bảng (<code>STT · English · Vietnamese · ID_Anh</code>) vào ô dán → Bước B bấm <b>📦 Chọn ZIP Canva</b> hoặc <b>🖼 Chọn nhiều ảnh</b>.</li>
           <li><b>Xem &amp; sửa ghép từ với ảnh trước khi tải lên:</b> Kiểm tra cột <b>Ảnh</b> (nhãn <code>👁 Xem trước tại máy</code> nghĩa là chưa tải lên Cloudinary), đọc khung cảnh báo từ thiếu ảnh / ảnh chưa ghép được, và dùng ô chọn ảnh ngay cột <b>Tên ảnh đầu ra</b> để sửa ghép bất kỳ dòng nào.</li>
           <li><b>Tải ảnh lên Cloudinary để có URL công khai:</b> Tích chọn các dòng cần tải → bấm <b>☁️ Tải các ảnh đã duyệt</b> (ảnh mới áp dụng ngay không hỏi xác nhận từng ảnh; ảnh cũ tự lưu vào lịch sử, không bị xóa trên Cloudinary).</li>
-          <li><b>Xuất bài sang Wayground / Blooket:</b> Bấm <b>📤 Đưa danh sách này sang Tạo bài</b> (hoặc mở thẻ <b>📤 Tạo &amp; tải bài</b> rồi bấm <b>🔎 Tra trong thư viện</b>) → bấm <b>🩺 Kiểm tra ảnh</b> → bấm <b>📥 Tải Wayground</b> (tệp <code>.xlsx</code> có cột URL ảnh Cloudinary) hoặc <b>📥 Tải Blooket (CSV)</b> (trắc nghiệm 4 lựa chọn).</li>
+          <li><b>Xuất bài sang Wayground / Blooket:</b> Bấm <b>📤 Đưa danh sách này sang Tạo bài</b> (hoặc mở thẻ <b>📤 Tạo &amp; tải bài</b> rồi bấm <b>🔎 Tra trong thư viện</b>) → xem bảng <b>Xem trước câu hỏi &amp; đáp án</b> (mặc định <code>Viet</code> nguyên văn → đáp án Tiếng Anh, có thể đổi nhanh đáp án nhiễu) → bấm <b>🩺 Kiểm tra ảnh</b> → bấm <b>📥 Tải Wayground · Điền khuyết</b>, <b>📥 Tải Wayground · Trắc nghiệm</b>, hoặc <b>📥 Tải Blooket (CSV)</b> (kèm <b>🖼️ Bảng dán ảnh Blooket</b> 1 chạm theo số câu).</li>
           <li><b>Thêm/thay ảnh lẻ hoặc xem lịch sử ảnh cũ:</b> Tại dòng từ ở thẻ <b>📚 Chọn từ trong kho</b> hoặc <b>📤 Tạo &amp; tải bài</b>, bấm <b>📷 Thêm ảnh</b> / <b>🔄 Thay ảnh</b> để tải nhanh 1 ảnh lẻ, hoặc bấm <b>📜 Lịch sử</b> → <b>Dùng ảnh này</b> để dùng lại ảnh cũ.</li>
         </ol>
       </details>
@@ -310,17 +310,95 @@
             <tbody id="result-table"></tbody>
           </table>
         </div>
+        <div class="output-controls-bar">
+          <label class="inline-select">
+            <span>Chiều câu hỏi:</span>
+            <select id="output-direction">
+              <option value="vi-to-en">Việt → Anh (cột Viet nguyên văn)</option>
+              <option value="en-to-vi">Anh → Việt (cột English nguyên văn)</option>
+            </select>
+          </label>
+          <label class="inline-select">
+            <span>Thời gian (giây):</span>
+            <input id="output-seconds" class="seconds-input tabular-num" type="number" min="5" max="300" step="5" value="20">
+          </label>
+          <div class="segmented-group" role="group" aria-label="Chế độ xem trước câu hỏi">
+            <button class="segmented-btn active" data-preview-mode="mc" type="button">Trắc nghiệm (4 đáp án)</button>
+            <button class="segmented-btn" data-preview-mode="fitb" type="button">Điền khuyết (FITB)</button>
+          </div>
+        </div>
         <div class="actions export-actions">
           <button id="check-output-images" class="secondary" type="button">🩺 Kiểm tra ảnh</button>
           <button id="add-missing" class="secondary" type="button">🎨 Bổ sung từ thiếu</button>
-          <button id="export-ready" type="button">📥 Tải Wayground</button>
+          <button id="export-ready" type="button">📥 Tải Wayground · Điền khuyết</button>
+          <button id="export-wayground-mc" type="button">📥 Tải Wayground · Trắc nghiệm</button>
           <button id="export-blooket" class="secondary" type="button">📥 Tải Blooket (CSV)</button>
-          <span class="file-meta">CSV câu hỏi chữ — không kèm ảnh</span>
+          <span class="file-meta inline-meta">CSV câu hỏi chữ — không kèm ảnh</span>
+          <button id="toggle-blooket-image-helper" class="secondary" type="button">🖼️ Bảng dán ảnh Blooket</button>
           <button id="copy-url-table" class="secondary" type="button">📋 Sao chép URL</button>
         </div>
-        <p class="hint">Wayground (<code>.xlsx</code>) xuất kèm cột URL ảnh công khai trên Cloudinary. Blooket (<code>.csv</code>): CSV câu hỏi chữ — không kèm ảnh (trắc nghiệm 4 lựa chọn dùng chính các nghĩa trong danh sách).</p>
+        <p class="hint">Wayground (<code>.xlsx</code>) xuất nguyên văn cột <code>Viet</code> làm <code>Question Text</code>, kèm cột <code>Image Link</code> công khai trên Cloudinary (bản Trắc nghiệm cố định đáp án đúng ở <code>Option 1</code>, <code>Option 5</code> trống, <code>Correct Answer = 1</code>, mặc định 20 giây). Blooket (<code>.csv</code>): CSV câu hỏi chữ — không kèm ảnh (đáp án đúng ở <code>Answer 1</code>, <code>Correct Answer(s) = 1</code>; dùng <b>🖼️ Bảng dán ảnh Blooket</b> để dán URL ảnh nhanh theo từng số câu).</p>
         <p id="export-status" class="status"></p>
       </section>
+
+      <section class="card" id="question-preview-card">
+        <div class="section-heading">
+          <div>
+            <h2 class="compact-title">Xem trước câu hỏi &amp; chỉnh đáp án nhiễu</h2>
+            <p id="question-preview-meta" class="meta-line">Chưa có câu hỏi để xem trước.</p>
+          </div>
+          <div class="actions">
+            <button id="regenerate-distractors" class="secondary" type="button" disabled>🔄 Tạo lại bộ nhiễu</button>
+            <button id="reset-distractor-overrides" class="secondary" type="button" disabled>↩️ Đặt lại sửa tay</button>
+          </div>
+        </div>
+        <div id="question-preview-warnings" class="warning-box" hidden></div>
+        <div class="table-wrap">
+          <table class="vocab-table question-preview-table">
+            <thead id="question-preview-head"></thead>
+            <tbody id="question-preview-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" id="blooket-image-helper-card" hidden>
+        <div class="section-heading">
+          <div>
+            <h2 class="compact-title">🖼️ Bảng dán ảnh nhanh cho Blooket</h2>
+            <p id="blooket-helper-progress" class="meta-line tabular-num">0/0 câu đã dán</p>
+          </div>
+          <div class="actions">
+            <button id="reset-blooket-helper-progress" class="secondary" type="button">↩️ Đặt lại tiến độ</button>
+            <button id="close-blooket-helper" class="secondary" type="button">✕ Ẩn bảng</button>
+          </div>
+        </div>
+        <p class="hint">Vì file CSV và tính năng nhập Quizlet của Blooket không hỗ trợ nhập ảnh hàng loạt, hãy mở bộ câu hỏi Blooket ở cửa sổ bên cạnh: <b>1.</b> Nhập tệp Blooket CSV → <b>2.</b> Mở Edit Set → <b>3.</b> Bấm <b>Copy URL</b> theo đúng số câu bên dưới, vào <b>Image → Upload by URL → dán (Ctrl+V)</b>.</p>
+        <div class="progress-wrap">
+          <div class="progress-head">
+            <span id="blooket-helper-bar-label" class="tabular-num">Tiến độ dán ảnh: 0/0</span>
+            <span id="blooket-helper-next-label"></span>
+          </div>
+          <div class="progress-track">
+            <div id="blooket-helper-bar" class="progress-bar" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="vocab-table blooket-helper-table">
+            <thead>
+              <tr>
+                <th>Câu #</th>
+                <th>Ảnh</th>
+                <th>Câu hỏi → Đáp án</th>
+                <th>URL ảnh Cloudinary</th>
+                <th>Trạng thái</th>
+                <th>Thao tác 1 chạm</th>
+              </tr>
+            </thead>
+            <tbody id="blooket-helper-body"></tbody>
+          </table>
+        </div>
+      </section>
+
       <section class="card" id="missing-panel">
         <h2>🎨 Bổ sung từ thiếu / sửa ảnh nhanh</h2>
         <div id="missing-list" class="missing-list"></div>
@@ -365,6 +443,6 @@
 
   <script src="lib/xlsx.full.min.js"></script>
   <script src="lib/jszip.min.js"></script>
-  <script type="module" src="src/app.js?v=20261218-local2"></script>
+  <script type="module" src="src/app.js?v=20261227-out4"></script>
 </body>
 </html>

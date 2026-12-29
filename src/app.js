@@ -2,7 +2,10 @@ import { matchWordList, chooseMatch, rowsFromEnglishPaste, isValidImageUrl } fro
 import {
   assertAllRowsReadyForExport,
   readyRowsToWaygroundQuestions,
+  readyRowsToWaygroundMultipleChoiceQuestions,
   readyRowsToBlooketQuestions,
+  buildMultipleChoicePreview,
+  buildBlooketImageHelperRows,
   rowsToUrlTable,
 } from './vocabulary-output.js';
 import { toBlooketCsv } from './exporters.js';
@@ -70,6 +73,7 @@ const STORAGE = {
   hosting: 'waywall-hosting-settings-v1',
   journal: 'waywall-upload-journal-v1',
   testUpload: 'waywall-cloudinary-test-v1',
+  outputConfig: 'waywall-output-config-v1',
 };
 
 const $ = (selector) => document.querySelector(selector);
@@ -105,6 +109,15 @@ function loadInitialPrepRows() {
   return renumberPreparationRows(saved, makePrepRowId);
 }
 
+function loadInitialOutputConfig() {
+  const saved = load(STORAGE.outputConfig, null);
+  const direction = saved?.direction === 'en-to-vi' ? 'en-to-vi' : 'vi-to-en';
+  const sec = Number(saved?.seconds);
+  const seconds = Number.isFinite(sec) && sec >= 5 && sec <= 300 ? Math.round(sec) : 20;
+  const previewMode = saved?.previewMode === 'fitb' ? 'fitb' : 'mc';
+  return { direction, seconds, previewMode };
+}
+
 const state = {
   library: load(STORAGE.library, []),
   rows: load(STORAGE.session, []),
@@ -115,6 +128,13 @@ const state = {
   hosting: loadInitialHosting(),
   uploadJournal: normalizeJournal(load(STORAGE.journal, {})),
   lastTestUpload: load(STORAGE.testUpload, null),
+  outputConfig: loadInitialOutputConfig(),
+  distractorSeed: 0,
+  distractorOverrides: {},
+  editingDistractorSlot: null,
+  blooketHelperOpen: false,
+  blooketCopiedRows: new Set(),
+  blooketJustCopiedKey: '',
   selected: new Set(),
   excelInfo: null,
   activeTab: 'output',
@@ -153,10 +173,33 @@ function save() {
     },
     [STORAGE.journal]: state.uploadJournal,
     [STORAGE.testUpload]: state.lastTestUpload,
+    [STORAGE.outputConfig]: state.outputConfig,
   };
   for (const [k, v] of Object.entries(payload)) {
     localStorage.setItem(k, JSON.stringify(v));
   }
+}
+
+async function copyTextToClipboard(value) {
+  const str = String(value ?? '');
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(str);
+      return true;
+    }
+  } catch {
+    // Fallback below when Clipboard API is restricted in iframe/non-secure context
+  }
+  const ta = document.createElement('textarea');
+  ta.value = str;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed';
+  ta.style.top = '-9999px';
+  document.body.append(ta);
+  ta.select();
+  const ok = document.execCommand('copy');
+  ta.remove();
+  return ok;
 }
 
 function download(filename, content, type = 'text/plain;charset=utf-8') {
@@ -360,6 +403,449 @@ function renderResults() {
   $('#result-summary').textContent = state.rows.length
     ? `Đủ: ${state.rows.filter((r) => r.status === 'ready').length}; chưa đủ: ${state.rows.filter((r) => r.status !== 'ready').length}.`
     : 'Chưa có danh sách cần tra. Dán hoặc chọn Excel chỉ cần cột English (không cần ID_Anh hay ZIP cũ).';
+  renderQuestionPreview();
+  renderBlooketImageHelper();
+}
+
+function getOutputBuildOptions() {
+  return {
+    library: state.library,
+    direction: state.outputConfig.direction,
+    seconds: state.outputConfig.seconds,
+    seed: state.distractorSeed,
+    overrides: state.distractorOverrides,
+  };
+}
+
+function setDistractorSlotOverride(item, slotIndex, newValue) {
+  const trimmed = text(newValue);
+  if (!trimmed) return false;
+  const current = [0, 1, 2].map((idx) => (item.wrongAnswers[idx] || ''));
+  const normalizedTarget = trimmed.toLowerCase();
+  if (normalizedTarget === String(item.correctAnswer || '').trim().toLowerCase()) {
+    $('#export-status').textContent = '⚠️ Phương án nhiễu không được trùng với đáp án đúng ở Option 1.';
+    return false;
+  }
+  const duplicateSibling = current.some((val, idx) => idx !== slotIndex && val.trim().toLowerCase() === normalizedTarget);
+  if (duplicateSibling) {
+    $('#export-status').textContent = '⚠️ Phương án nhiễu này đã có ở một ô khác trong cùng câu hỏi.';
+    return false;
+  }
+  current[slotIndex] = trimmed;
+  state.distractorOverrides = {
+    ...state.distractorOverrides,
+    [item.rowKey]: current,
+  };
+  state.editingDistractorSlot = null;
+  $('#export-status').textContent = `Đã cập nhật phương án nhiễu cho câu #${item.questionNumber} (áp dụng chung cho Wayground Trắc nghiệm và Blooket CSV).`;
+  renderQuestionPreview();
+  return true;
+}
+
+function renderQuestionPreview() {
+  const dirSelect = $('#output-direction');
+  const secInput = $('#output-seconds');
+  const meta = $('#question-preview-meta');
+  const warnBox = $('#question-preview-warnings');
+  const head = $('#question-preview-head');
+  const body = $('#question-preview-body');
+  const regenBtn = $('#regenerate-distractors');
+  const resetBtn = $('#reset-distractor-overrides');
+  if (!head || !body) return;
+
+  if (dirSelect) dirSelect.value = state.outputConfig.direction;
+  if (secInput) secInput.value = String(state.outputConfig.seconds);
+  document.querySelectorAll('.segmented-btn[data-preview-mode]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.previewMode === state.outputConfig.previewMode);
+  });
+
+  const isMc = state.outputConfig.previewMode === 'mc';
+  const dirLabel = state.outputConfig.direction === 'vi-to-en'
+    ? 'Việt → Anh (Question Text = cột Viet nguyên văn)'
+    : 'Anh → Việt (Question Text = cột English nguyên văn)';
+
+  head.replaceChildren();
+  body.replaceChildren();
+  warnBox.replaceChildren();
+  warnBox.hidden = true;
+
+  const previewItems = buildMultipleChoicePreview(state.rows, getOutputBuildOptions());
+  const validKeySet = new Set(previewItems.map((it) => it.rowKey));
+  const activeOverrides = Object.keys(state.distractorOverrides).filter((k) => validKeySet.has(k));
+
+  if (regenBtn) regenBtn.disabled = !previewItems.length || !isMc;
+  if (resetBtn) resetBtn.disabled = !activeOverrides.length || !isMc;
+
+  if (!previewItems.length) {
+    meta.textContent = `Chưa có danh sách từ · Chiều mặc định: ${dirLabel} · ${state.outputConfig.seconds} giây.`;
+    const emptyTr = document.createElement('tr');
+    const emptyTd = document.createElement('td');
+    emptyTd.colSpan = isMc ? 7 : 5;
+    emptyTd.className = 'preview-note-text';
+    emptyTd.textContent = 'Nhập danh sách từ ở ô trên hoặc chọn từ trong kho để xem trước câu hỏi Wayground & Blooket tại đây.';
+    emptyTr.append(emptyTd);
+    body.append(emptyTr);
+    return;
+  }
+
+  if (isMc) {
+    const readyMc = previewItems.filter((it) => it.mcReady).length;
+    const fallbackCount = previewItems.filter((it) => it.usedLibraryFallback).length;
+    const metaParts = [
+      `${previewItems.length} câu (${readyMc} đủ 4 phương án)`,
+      dirLabel,
+      `${state.outputConfig.seconds} giây`,
+      'Option 1 = đáp án đúng · Correct Answer = 1',
+    ];
+    if (fallbackCount) metaParts.push(`${fallbackCount} câu lấy bổ sung nhiễu từ kho cục bộ`);
+    meta.textContent = metaParts.join(' · ');
+
+    const htr = document.createElement('tr');
+    ['Câu #', 'Question Text', 'Option 1 (Đúng)', 'Option 2 (Nhiễu)', 'Option 3 (Nhiễu)', 'Option 4 (Nhiễu)', 'Ghi chú'].forEach((label) => {
+      const th = document.createElement('th');
+      th.textContent = label;
+      htr.append(th);
+    });
+    head.append(htr);
+
+    const problemItems = previewItems.filter((it) => it.warnings.length);
+    if (problemItems.length) {
+      warnBox.hidden = false;
+      const title = document.createElement('strong');
+      title.textContent = `⚠️ Có ${problemItems.length} câu chưa đủ 3 phương án nhiễu không đồng nghĩa (hệ thống không tự ghép từ đồng nghĩa):`;
+      const ul = document.createElement('ul');
+      problemItems.slice(0, 8).forEach((it) => {
+        const li = document.createElement('li');
+        li.textContent = `Câu #${it.questionNumber} (${it.english || it.vietnamese}): ${it.warnings.join(' ')}`;
+        ul.append(li);
+      });
+      warnBox.append(title, ul);
+    }
+
+    previewItems.forEach((item) => {
+      const tr = document.createElement('tr');
+      const numTd = cell(`#${item.questionNumber}`);
+      numTd.className = 'tabular-num';
+      const qTd = cell(item.question || '—');
+
+      const correctTd = document.createElement('td');
+      correctTd.className = 'mc-correct-cell';
+      const ansText = document.createElement('div');
+      ansText.textContent = item.correctAnswer || '—';
+      const ansNote = document.createElement('span');
+      ansNote.className = 'mc-correct-note';
+      ansNote.textContent = 'Đúng · Cột 1';
+      correctTd.append(ansText, ansNote);
+
+      tr.append(numTd, qTd, correctTd);
+
+      for (let slot = 0; slot < 3; slot += 1) {
+        const td = document.createElement('td');
+        const currentVal = item.wrongAnswers[slot] || '';
+        const isEditingThis = state.editingDistractorSlot
+          && state.editingDistractorSlot.rowKey === item.rowKey
+          && state.editingDistractorSlot.slotIndex === slot;
+
+        if (isEditingThis) {
+          const wrap = document.createElement('div');
+          wrap.className = 'distractor-custom-wrap';
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.value = currentVal;
+          inp.placeholder = 'Nhập đáp án nhiễu…';
+          const saveBtn = document.createElement('button');
+          saveBtn.type = 'button';
+          saveBtn.textContent = 'Lưu';
+          saveBtn.onclick = () => setDistractorSlotOverride(item, slot, inp.value);
+          const cancelBtn = document.createElement('button');
+          cancelBtn.type = 'button';
+          cancelBtn.className = 'secondary';
+          cancelBtn.textContent = 'Hủy';
+          cancelBtn.onclick = () => {
+            state.editingDistractorSlot = null;
+            renderQuestionPreview();
+          };
+          inp.onkeydown = (ev) => {
+            if (ev.key === 'Enter') setDistractorSlotOverride(item, slot, inp.value);
+            if (ev.key === 'Escape') {
+              state.editingDistractorSlot = null;
+              renderQuestionPreview();
+            }
+          };
+          wrap.append(inp, saveBtn, cancelBtn);
+          td.append(wrap);
+          setTimeout(() => inp.focus(), 0);
+        } else {
+          const sel = document.createElement('select');
+          sel.className = 'distractor-select';
+          sel.setAttribute('aria-label', `Câu ${item.questionNumber} - Option ${slot + 2}`);
+
+          const otherUsed = new Set(
+            item.wrongAnswers
+              .filter((_, idx) => idx !== slot)
+              .map((v) => String(v || '').trim().toLowerCase()),
+          );
+
+          if (!currentVal) {
+            sel.append(new Option('— Thiếu phương án nhiễu —', ''));
+          }
+
+          const listedValues = new Set();
+          if (currentVal) {
+            const matchedCand = item.candidateOptions.find((c) => c.answer.toLowerCase() === currentVal.toLowerCase());
+            const label = matchedCand && !matchedCand.inBatch ? `${currentVal} [Từ kho]` : currentVal;
+            sel.append(new Option(label, currentVal));
+            listedValues.add(currentVal.toLowerCase());
+          }
+
+          item.candidateOptions.forEach((cand) => {
+            const key = cand.answer.toLowerCase();
+            if (listedValues.has(key) || otherUsed.has(key)) return;
+            const label = cand.inBatch ? cand.answer : `${cand.answer} [Từ kho]`;
+            sel.append(new Option(label, cand.answer));
+            listedValues.add(key);
+          });
+
+          sel.append(new Option('✎ Nhập tay…', '__custom__'));
+          sel.value = currentVal;
+          sel.onchange = () => {
+            if (sel.value === '__custom__') {
+              state.editingDistractorSlot = { rowKey: item.rowKey, slotIndex: slot };
+              renderQuestionPreview();
+              return;
+            }
+            if (sel.value) {
+              setDistractorSlotOverride(item, slot, sel.value);
+            }
+          };
+          td.append(sel);
+        }
+        tr.append(td);
+      }
+
+      const noteTd = document.createElement('td');
+      const noteSpan = document.createElement('span');
+      if (item.warnings.length) {
+        noteSpan.className = 'preview-note-text preview-note-warn';
+        noteSpan.textContent = `⚠️ ${item.warnings[0]}`;
+      } else {
+        const notes = [];
+        if (item.hasManualOverride) notes.push('Đã chỉnh tay');
+        else if (item.usedLibraryFallback) notes.push('Có từ bổ sung từ kho');
+        else notes.push('Cùng bài · không đồng nghĩa');
+        if (!item.hasValidImage) notes.push('Thiếu ảnh (Wayground cần ảnh)');
+        noteSpan.className = 'preview-note-text';
+        noteSpan.textContent = notes.join(' · ');
+      }
+      noteTd.append(noteSpan);
+      tr.append(noteTd);
+      body.append(tr);
+    });
+  } else {
+    meta.textContent = `${previewItems.length} câu · Điền khuyết (Fill-in-the-Blank) · ${dirLabel} · ${state.outputConfig.seconds} giây · Option 1 = đáp án đúng.`;
+
+    const htr = document.createElement('tr');
+    ['Câu #', 'Question Text', 'Option 1 (Đáp án đúng)', 'Thời gian', 'Image Link (Cloudinary)'].forEach((label) => {
+      const th = document.createElement('th');
+      th.textContent = label;
+      htr.append(th);
+    });
+    head.append(htr);
+
+    previewItems.forEach((item) => {
+      const tr = document.createElement('tr');
+      const numTd = cell(`#${item.questionNumber}`);
+      numTd.className = 'tabular-num';
+      const qTd = cell(item.question || '—');
+      const ansTd = document.createElement('td');
+      ansTd.className = 'mc-correct-cell';
+      ansTd.textContent = item.correctAnswer || '—';
+      const secTd = cell(`${item.seconds}s`);
+      secTd.className = 'tabular-num';
+      const imgTd = document.createElement('td');
+      if (item.hasValidImage) {
+        const span = document.createElement('span');
+        span.className = 'url-code-truncate';
+        span.title = item.imageUrl;
+        span.textContent = item.imageUrl;
+        imgTd.append(span);
+      } else {
+        const warn = document.createElement('span');
+        warn.className = 'helper-state-text warn';
+        warn.textContent = '⚠️ Thiếu URL ảnh';
+        imgTd.append(warn);
+      }
+      tr.append(numTd, qTd, ansTd, secTd, imgTd);
+      body.append(tr);
+    });
+  }
+}
+
+function renderBlooketImageHelper() {
+  const card = $('#blooket-image-helper-card');
+  const toggleBtn = $('#toggle-blooket-image-helper');
+  const progressText = $('#blooket-helper-progress');
+  const barLabel = $('#blooket-helper-bar-label');
+  const nextLabel = $('#blooket-helper-next-label');
+  const bar = $('#blooket-helper-bar');
+  const body = $('#blooket-helper-body');
+  if (!card || !body) return;
+
+  const helperRows = buildBlooketImageHelperRows(state.rows, {
+    direction: state.outputConfig.direction,
+  });
+  const withImage = helperRows.filter((r) => r.hasValidImage);
+  const doneCount = withImage.filter((r) => state.blooketCopiedRows.has(r.rowKey)).length;
+
+  if (toggleBtn) {
+    toggleBtn.textContent = withImage.length
+      ? `🖼️ Bảng dán ảnh Blooket (${doneCount}/${withImage.length})`
+      : '🖼️ Bảng dán ảnh Blooket';
+  }
+
+  card.hidden = !state.blooketHelperOpen;
+  if (!state.blooketHelperOpen) return;
+
+  const pct = withImage.length ? Math.round((doneCount / withImage.length) * 100) : 0;
+  const nextPending = withImage.find((r) => !state.blooketCopiedRows.has(r.rowKey));
+
+  progressText.textContent = `${doneCount}/${withImage.length} câu có ảnh đã dán · Tổng ${helperRows.length} câu khớp thứ tự CSV`;
+  barLabel.textContent = `Tiến độ dán ảnh: ${doneCount}/${withImage.length} (${pct}%)`;
+  nextLabel.textContent = !withImage.length
+    ? 'Chưa có câu nào có URL ảnh Cloudinary'
+    : (nextPending ? `Câu tiếp theo: #${nextPending.questionNumber} (${nextPending.question})` : '✅ Đã dán xong toàn bộ ảnh!');
+  bar.style.width = `${pct}%`;
+
+  body.replaceChildren();
+  if (!helperRows.length) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 6;
+    td.className = 'preview-note-text';
+    td.textContent = 'Chưa có danh sách câu hỏi. Hãy tra từ hoặc đưa danh sách từ sang Tạo bài trước.';
+    tr.append(td);
+    body.append(tr);
+    return;
+  }
+
+  helperRows.forEach((row) => {
+    const isDone = row.hasValidImage && state.blooketCopiedRows.has(row.rowKey);
+    const isNext = nextPending && nextPending.rowKey === row.rowKey;
+    const tr = document.createElement('tr');
+    tr.className = `blooket-helper-row${isDone ? ' done' : ''}${isNext ? ' active-next' : ''}`;
+
+    const numTd = cell(`#${row.questionNumber}`);
+    numTd.className = 'tabular-num';
+
+    const thumbTd = document.createElement('td');
+    const thumbBox = document.createElement('span');
+    thumbBox.className = 'local-image';
+    if (row.hasValidImage) {
+      const img = document.createElement('img');
+      img.src = row.imageUrl;
+      img.alt = `${row.english || row.vietnamese}`;
+      img.loading = 'lazy';
+      img.referrerPolicy = 'no-referrer';
+      img.onerror = () => { thumbBox.textContent = '⚠️'; };
+      thumbBox.append(img);
+    } else {
+      thumbBox.textContent = '—';
+    }
+    thumbTd.append(thumbBox);
+
+    const textTd = document.createElement('td');
+    const qStrong = document.createElement('strong');
+    qStrong.textContent = row.question || '—';
+    const ansMeta = document.createElement('span');
+    ansMeta.className = 'file-meta';
+    ansMeta.textContent = `→ ${row.correctAnswer || '—'}`;
+    textTd.append(qStrong, ansMeta);
+
+    const urlTd = document.createElement('td');
+    if (row.hasValidImage) {
+      const urlSpan = document.createElement('span');
+      urlSpan.className = 'url-code-truncate';
+      urlSpan.title = row.imageUrl;
+      urlSpan.textContent = row.imageUrl;
+      urlTd.append(urlSpan);
+    } else {
+      const warn = document.createElement('span');
+      warn.className = 'helper-state-text warn';
+      warn.textContent = 'Thiếu URL ảnh';
+      urlTd.append(warn);
+    }
+
+    const stTd = document.createElement('td');
+    const stSpan = document.createElement('span');
+    if (!row.hasValidImage) {
+      stSpan.className = 'helper-state-text warn';
+      stSpan.textContent = '⚠️ Thiếu ảnh';
+    } else if (isDone) {
+      stSpan.className = 'helper-state-text ok';
+      stSpan.textContent = '✅ Đã dán';
+    } else if (isNext) {
+      stSpan.className = 'helper-state-text pending';
+      stSpan.textContent = '👉 Kế tiếp';
+    } else {
+      stSpan.className = 'helper-state-text pending';
+      stSpan.textContent = 'Chưa dán';
+    }
+    stTd.append(stSpan);
+
+    const actTd = document.createElement('td');
+    const actWrap = document.createElement('div');
+    actWrap.className = 'helper-actions-cell';
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.dataset.helperCopyKey = row.rowKey;
+    copyBtn.disabled = !row.hasValidImage;
+    copyBtn.className = isDone ? 'secondary' : '';
+    copyBtn.textContent = state.blooketJustCopiedKey === row.rowKey
+      ? '✅ Đã chép!'
+      : (isDone ? '📋 Copy lại' : '📋 Copy URL');
+    copyBtn.onclick = async () => {
+      await copyTextToClipboard(row.imageUrl);
+      state.blooketCopiedRows.add(row.rowKey);
+      state.blooketJustCopiedKey = row.rowKey;
+      renderBlooketImageHelper();
+      $('#export-status').textContent = `Đã chép URL ảnh câu #${row.questionNumber} (${row.question}). Dán vào Blooket (Image → Upload by URL → Ctrl+V).`;
+
+      // Automatically move focus to the next undone row's Copy button
+      const updatedRows = buildBlooketImageHelperRows(state.rows, { direction: state.outputConfig.direction });
+      const nextRow = updatedRows.find((r) => r.hasValidImage && !state.blooketCopiedRows.has(r.rowKey));
+      if (nextRow) {
+        const nextBtn = document.querySelector(`[data-helper-copy-key="${CSS.escape(nextRow.rowKey)}"]`);
+        if (nextBtn) {
+          nextBtn.focus({ preventScroll: false });
+        }
+      }
+      setTimeout(() => {
+        if (state.blooketJustCopiedKey === row.rowKey) {
+          state.blooketJustCopiedKey = '';
+          renderBlooketImageHelper();
+        }
+      }, 1200);
+    };
+    actWrap.append(copyBtn);
+
+    if (isDone) {
+      const undoBtn = document.createElement('button');
+      undoBtn.type = 'button';
+      undoBtn.className = 'secondary';
+      undoBtn.title = 'Đánh dấu lại là chưa dán';
+      undoBtn.textContent = '↺';
+      undoBtn.onclick = () => {
+        state.blooketCopiedRows.delete(row.rowKey);
+        if (state.blooketJustCopiedKey === row.rowKey) state.blooketJustCopiedKey = '';
+        renderBlooketImageHelper();
+      };
+      actWrap.append(undoBtn);
+    }
+
+    actTd.append(actWrap);
+    tr.append(numTd, thumbTd, textTd, urlTd, stTd, actTd);
+    body.append(tr);
+  });
 }
 
 function renderMissing() {
@@ -1806,6 +2292,66 @@ $('#check-output-images').onclick = () => {
   runOutputImageHealthCheck();
 };
 
+$('#output-direction')?.addEventListener('change', (e) => {
+  state.outputConfig.direction = e.target.value === 'en-to-vi' ? 'en-to-vi' : 'vi-to-en';
+  state.distractorOverrides = {};
+  state.editingDistractorSlot = null;
+  save();
+  renderQuestionPreview();
+  renderBlooketImageHelper();
+});
+
+$('#output-seconds')?.addEventListener('change', (e) => {
+  const sec = Number(e.target.value);
+  state.outputConfig.seconds = Number.isFinite(sec) && sec >= 5 && sec <= 300 ? Math.round(sec) : 20;
+  e.target.value = String(state.outputConfig.seconds);
+  save();
+  renderQuestionPreview();
+});
+
+document.querySelectorAll('.segmented-btn[data-preview-mode]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.outputConfig.previewMode = btn.dataset.previewMode === 'fitb' ? 'fitb' : 'mc';
+    state.editingDistractorSlot = null;
+    save();
+    renderQuestionPreview();
+  });
+});
+
+$('#regenerate-distractors')?.addEventListener('click', () => {
+  state.distractorSeed += 1;
+  state.distractorOverrides = {};
+  state.editingDistractorSlot = null;
+  renderQuestionPreview();
+  $('#export-status').textContent = '🔄 Đã tạo lại bộ phương án nhiễu không đồng nghĩa mới (áp dụng cho cả Wayground Trắc nghiệm và Blooket CSV).';
+});
+
+$('#reset-distractor-overrides')?.addEventListener('click', () => {
+  state.distractorOverrides = {};
+  state.editingDistractorSlot = null;
+  renderQuestionPreview();
+  $('#export-status').textContent = '↩️ Đã đặt lại các phương án nhiễu về đề xuất tự động.';
+});
+
+$('#toggle-blooket-image-helper')?.addEventListener('click', () => {
+  state.blooketHelperOpen = !state.blooketHelperOpen;
+  renderBlooketImageHelper();
+  if (state.blooketHelperOpen) {
+    $('#blooket-image-helper-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+});
+
+$('#close-blooket-helper')?.addEventListener('click', () => {
+  state.blooketHelperOpen = false;
+  renderBlooketImageHelper();
+});
+
+$('#reset-blooket-helper-progress')?.addEventListener('click', () => {
+  state.blooketCopiedRows.clear();
+  state.blooketJustCopiedKey = '';
+  renderBlooketImageHelper();
+});
+
 $('#export-ready').onclick = async () => {
   try {
     // Always refresh open draft rows from latest active catalog URLs before export
@@ -1821,16 +2367,41 @@ $('#export-ready').onclick = async () => {
       return;
     }
 
-    const questions = readyRowsToWaygroundQuestions(readyRows);
-    window.XLSX.writeFile(makeWaygroundWorkbook(questions, window.XLSX), 'wayground-vocabulary.xlsx');
+    const questions = readyRowsToWaygroundQuestions(readyRows, getOutputBuildOptions());
+    window.XLSX.writeFile(makeWaygroundWorkbook(questions, window.XLSX), 'wayground-fitb-vocabulary.xlsx');
     const note = health.unverifiable > 0
       ? ` (Lưu ý: ${health.unverifiable} ảnh chưa kiểm tra được do kết nối/quyền truy cập; hãy kiểm chứng trực tiếp khi nhập vào Wayground.)`
       : ' (Đã làm mới liên kết hiện hành trước khi xuất; hãy kiểm chứng thực tế khi nhập vào Wayground.)';
-    $('#export-status').textContent = `✅ Đã xuất tệp Wayground (${questions.length} câu hỏi có URL ảnh công khai).${note}`;
+    $('#export-status').textContent = `✅ Đã xuất Wayground Điền khuyết (${questions.length} câu · Question Text nguyên văn · ${state.outputConfig.seconds}s · có URL ảnh Cloudinary).${note}`;
   } catch (err) {
-    $('#export-status').textContent = err.message;
+    $('#export-status').textContent = `❌ ${err.message}`;
   }
 };
+
+$('#export-wayground-mc')?.addEventListener('click', async () => {
+  try {
+    state.rows = refreshSessionRowsFromLibrary(state.rows, state.library);
+    save();
+    renderResults();
+    renderMissing();
+
+    const readyRows = assertAllRowsReadyForExport(state.rows);
+    const health = await runOutputImageHealthCheck();
+    if (health.broken > 0) {
+      $('#export-status').textContent = `❌ Có ${health.broken} dòng không tải được ảnh (đã liệt kê ở bảng Kết quả và Bổ sung từ thiếu). Hãy bấm "🔄 Thay ảnh" ngay tại dòng đó rồi xuất lại.`;
+      return;
+    }
+
+    const questions = readyRowsToWaygroundMultipleChoiceQuestions(readyRows, getOutputBuildOptions());
+    window.XLSX.writeFile(makeWaygroundWorkbook(questions, window.XLSX), 'wayground-mc-vocabulary.xlsx');
+    const note = health.unverifiable > 0
+      ? ` (Lưu ý: ${health.unverifiable} ảnh chưa kiểm tra được; hãy kiểm chứng khi nhập vào Wayground.)`
+      : ' (Option 1 = đáp án đúng, Option 5 trống, Correct Answer = 1, có URL ảnh Cloudinary.)';
+    $('#export-status').textContent = `✅ Đã xuất Wayground Trắc nghiệm (${questions.length} câu · ${state.outputConfig.seconds}s · không trùng từ đồng nghĩa).${note}`;
+  } catch (err) {
+    $('#export-status').textContent = `❌ ${err.message}`;
+  }
+});
 
 $('#export-blooket').onclick = () => {
   try {
@@ -1839,17 +2410,25 @@ $('#export-blooket').onclick = () => {
     renderResults();
     renderMissing();
 
-    const questions = readyRowsToBlooketQuestions(state.rows);
+    const questions = readyRowsToBlooketQuestions(state.rows, getOutputBuildOptions());
     const csv = `\uFEFF${toBlooketCsv(questions)}`;
     download('blooket-vocabulary.csv', csv, 'text/csv;charset=utf-8');
-    $('#export-status').textContent = `✅ Đã xuất tệp Blooket CSV (${questions.length} câu hỏi trắc nghiệm 4 lựa chọn dùng chính các nghĩa trong danh sách). Lưu ý: CSV chuẩn của Blooket không có cột URL ảnh; hãy dùng tệp Wayground (.xlsx) nếu cần nhập kèm link ảnh Cloudinary.`;
+
+    const withImages = state.rows.filter((r) => isValidImageUrl(r.imageUrl)).length;
+    if (withImages > 0) {
+      state.blooketHelperOpen = true;
+      renderBlooketImageHelper();
+    }
+    $('#export-status').textContent = withImages > 0
+      ? `✅ Đã xuất Blooket CSV (${questions.length} câu trắc nghiệm · Answer 1 = đáp án đúng · Correct Answer(s) = 1). Đã mở sẵn "🖼️ Bảng dán ảnh nhanh cho Blooket" (${withImages} ảnh Cloudinary) ngay bên dưới.`
+      : `✅ Đã xuất Blooket CSV (${questions.length} câu trắc nghiệm · Answer 1 = đáp án đúng · Correct Answer(s) = 1). Lưu ý: CSV câu hỏi chữ — không kèm ảnh.`;
   } catch (err) {
     $('#export-status').textContent = `❌ ${err.message}`;
   }
 };
 
 $('#copy-url-table').onclick = async () => {
-  await navigator.clipboard.writeText(rowsToUrlTable(state.rows));
+  await copyTextToClipboard(rowsToUrlTable(state.rows));
   $('#export-status').textContent = 'Đã sao chép bảng URL.';
 };
 
